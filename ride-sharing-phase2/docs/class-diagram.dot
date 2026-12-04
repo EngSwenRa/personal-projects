@@ -1,0 +1,28 @@
+digraph G {
+  rankdir=BT; fontname="Helvetica"; node [shape=box, fontname="Helvetica", fontsize=10, style=filled, fillcolor="#ffffff"]; edge [fontname="Helvetica", fontsize=9];
+  // interfaces (light blue)
+  node [fillcolor="#e8f0fe"];
+  IBST [label="«interface»\nIBST<K,T>"]; ITimeSlot [label="«interface»\nITimeSlot"]; IDateTime [label="«interface»\nIDateTime"];
+  IPerson [label="«interface»\nIPerson"]; IRider [label="«interface»\nIRider"]; IDriver [label="«interface»\nIDriver"];
+  IRide [label="«interface»\nIRide"]; IPrivateRide [label="«interface»\nIPrivateRide"]; ISharedRide [label="«interface»\nISharedRide"];
+  IRSS [label="«interface»\nIRideSharingSystem"];
+  // classes (white) and owners
+  node [fillcolor="#ffffff"];
+  BST [label="BST<K,T>\n(Rayan)", fillcolor="#fff4d6"]; BSTNode [label="BSTNode<K,T>\n(Rayan)", fillcolor="#fff4d6"];
+  Person [label="«abstract»\nPerson\n(Rayan)", fillcolor="#fff4d6"]; Rider [label="Rider\n(Rayan)", fillcolor="#fff4d6"];
+  Driver [label="Driver\n(Member C)", fillcolor="#e2f5e6"]; TimeSlot [label="TimeSlot\n(Rayan)", fillcolor="#fff4d6"]; DateTime [label="DateTime\n(Rayan, verify)", fillcolor="#fff4d6"];
+  Ride [label="«abstract»\nRide\n(Member B)", fillcolor="#fde7e7"]; PrivateRide [label="PrivateRide\n(Member B)", fillcolor="#fde7e7"]; SharedRide [label="SharedRide\n(Rayan)", fillcolor="#fff4d6"];
+  RSS [label="RideSharingSystem\n(all three)"]; Main [label="Main\n(all three)"];
+  LinkedList [label="LinkedList<T>\n(Phase 1)"]; NodeCls [label="Node<T>\n(Phase 1)"];
+  // realization (dashed, hollow triangle) and inheritance (solid, hollow triangle)
+  edge [arrowhead=empty, style=dashed];
+  BST -> IBST; TimeSlot -> ITimeSlot; DateTime -> IDateTime; Person -> IPerson; Rider -> IRider; Driver -> IDriver;
+  Ride -> IRide; PrivateRide -> IPrivateRide; SharedRide -> ISharedRide; RSS -> IRSS;
+  edge [arrowhead=empty, style=solid];
+  IRider -> IPerson; IDriver -> IPerson; IPrivateRide -> IRide; ISharedRide -> IRide;
+  Rider -> Person; Driver -> Person; PrivateRide -> Ride; SharedRide -> Ride;
+  // composition / association
+  edge [dir=back, arrowtail=diamond, arrowhead=none, style=solid];
+  RSS -> BST [label="9 indexes"]; BST -> BSTNode [label="root, current"]; Person -> BST [label="schedule"]; SharedRide -> BST [label="participants"];
+  Main -> RSS [dir=forward, arrowtail=none, arrowhead=vee, label="uses"]; Ride -> TimeSlot [label="timeSlot"]; TimeSlot -> DateTime [label="start, end"]; LinkedList -> NodeCls [label="head, current"];
+}

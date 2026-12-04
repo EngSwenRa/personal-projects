@@ -1,0 +1,587 @@
+// File: MainFrame.java
+import java.awt.*;
+import java.io.File;
+import java.io.IOException;
+import javax.swing.*;
+
+// Main window of the program (entry point)
+public class MainFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
+
+    private static final String TITLE = "Sports Facility Management System - Phase 2";
+
+    // Colors used by both windows
+    private static final Color HEADER_GREEN = new Color(0, 102, 51);
+    private static final Color SIDEBAR_GREEN = new Color(0, 77, 38);
+    private static final Color SELECTED_GREEN = new Color(0, 122, 61);
+    private static final Color BUTTON_GREEN = new Color(0, 150, 75);
+    private static final Color BACKGROUND = new Color(230, 245, 236);
+    private static final Color TEXT_BACKGROUND = new Color(245, 250, 246);
+    private static final Color OK_GREEN = new Color(0, 128, 0);
+    private static final Color ERROR_RED = new Color(190, 0, 0);
+
+    private static final Font PLAIN = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+    private static final Font BOLD = new Font(Font.SANS_SERIF, Font.BOLD, 14);
+
+    // transient: the window itself is never saved to a file
+    transient ReservationSystem system = new ReservationSystem();
+    final String customersFile;
+    final String reservationsFile;
+
+    CardLayout cardLayout = new CardLayout();
+    JPanel cards = new JPanel(cardLayout);
+
+    // Sidebar buttons
+    JButton homeNav, addCustomerNav, addReservationNav, removeCustomerNav, removeReservationNav,
+            viewNav, equipmentNav, saveNav, loadNav, displayAllNav;
+    private JButton selectedNav;
+
+    // Add Customer
+    JTextField nameField, customerIdField, emailField;
+    JButton addCustomerButton;
+    JLabel addCustomerStatus;
+
+    // Add Reservation
+    JTextField resCustomerIdField, pitchIdField, rateField, capacityField, reservationIdField, hoursField;
+    JRadioButton footballRadio, padelRadio;
+    JCheckBox indoorBox;
+    JButton addReservationButton;
+    JLabel addReservationStatus;
+
+    // Remove Customer, Remove Reservation, View Reservations
+    JTextField removeCustomerField, removeReservationField, viewCustomerField;
+    JButton removeCustomerButton, removeReservationButton, searchButton;
+    JLabel removeCustomerStatus, removeReservationStatus, viewStatus;
+
+    // Equipment Fee
+    JTextField equipmentTypeField, equipmentRateField, equipmentHoursField;
+    JButton equipmentButton;
+    JLabel equipmentStatus;
+
+    public MainFrame() {
+        this("customers.dat", "reservations.dat");
+    }
+
+    @SuppressWarnings("this-escape") // normal when building a Swing window
+    public MainFrame(String customersFile, String reservationsFile) {
+        this.customersFile = customersFile;
+        this.reservationsFile = reservationsFile;
+
+        setTitle(TITLE);
+        setSize(740, 580);
+        setMinimumSize(new Dimension(700, 540));
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+        cards.add(createHomePanel(), "home");
+        cards.add(createAddCustomerPanel(), "addCustomer");
+        cards.add(createAddReservationPanel(), "addReservation");
+        cards.add(createRemoveCustomerPanel(), "removeCustomer");
+        cards.add(createRemoveReservationPanel(), "removeReservation");
+        cards.add(createViewPanel(), "view");
+        cards.add(createEquipmentPanel(), "equipment");
+
+        add(createHeader(TITLE), BorderLayout.NORTH);
+        add(createSidebar(), BorderLayout.WEST);
+        add(cards, BorderLayout.CENTER);
+
+        selectNav(homeNav);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            MainFrame frame = new MainFrame();
+            frame.setVisible(true);
+            frame.loadOnStartup();
+        });
+    }
+
+    // ---------- Layout ----------
+
+    private static JPanel createHeader(String text) {
+        JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 12));
+        header.setBackground(HEADER_GREEN);
+        JLabel label = new JLabel(text);
+        label.setForeground(Color.WHITE);
+        label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+        header.add(label);
+        return header;
+    }
+
+    private JPanel createSidebar() {
+        JPanel sidebar = new JPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setBackground(SIDEBAR_GREEN);
+        sidebar.setBorder(BorderFactory.createEmptyBorder(10, 6, 10, 6));
+
+        homeNav = addNavButton(sidebar, "Home");
+        addCustomerNav = addNavButton(sidebar, "Add Customer");
+        addReservationNav = addNavButton(sidebar, "Add Reservation");
+        removeCustomerNav = addNavButton(sidebar, "Remove Customer");
+        removeReservationNav = addNavButton(sidebar, "Remove Reservation");
+        viewNav = addNavButton(sidebar, "View Reservations");
+        equipmentNav = addNavButton(sidebar, "Equipment Fee");
+        saveNav = addNavButton(sidebar, "Save Data");
+        loadNav = addNavButton(sidebar, "Load Data");
+        displayAllNav = addNavButton(sidebar, "Display All");
+
+        homeNav.addActionListener(e -> showCard("home", homeNav));
+        addCustomerNav.addActionListener(e -> showCard("addCustomer", addCustomerNav));
+        addReservationNav.addActionListener(e -> showCard("addReservation", addReservationNav));
+        removeCustomerNav.addActionListener(e -> showCard("removeCustomer", removeCustomerNav));
+        removeReservationNav.addActionListener(e -> showCard("removeReservation", removeReservationNav));
+        viewNav.addActionListener(e -> showCard("view", viewNav));
+        equipmentNav.addActionListener(e -> showCard("equipment", equipmentNav));
+        saveNav.addActionListener(e -> saveData());
+        loadNav.addActionListener(e -> loadData());
+        displayAllNav.addActionListener(e -> showResult("All Customers & Reservations", system.displayAll()));
+        return sidebar;
+    }
+
+    private JButton addNavButton(JPanel sidebar, String text) {
+        JButton button = createButton(text, HEADER_GREEN);
+        button.setFont(PLAIN);
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        button.setMargin(new Insets(0, 10, 0, 10));
+        Dimension size = new Dimension(165, 32);
+        button.setPreferredSize(size);
+        button.setMaximumSize(size);
+        button.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sidebar.add(button);
+        sidebar.add(Box.createVerticalStrut(4));
+        return button;
+    }
+
+    private static JButton createButton(String text, Color color) {
+        JButton button = new JButton(text);
+        button.setBackground(color);
+        button.setForeground(Color.WHITE);
+        button.setOpaque(true);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setFont(BOLD);
+        return button;
+    }
+
+    private void showCard(String name, JButton nav) {
+        cardLayout.show(cards, name);
+        selectNav(nav);
+    }
+
+    // Highlights the sidebar button of the open page
+    private void selectNav(JButton nav) {
+        if (selectedNav != null) {
+            selectedNav.setBackground(HEADER_GREEN);
+        }
+        selectedNav = nav;
+        selectedNav.setBackground(SELECTED_GREEN);
+    }
+
+    private JPanel createHomePanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(BACKGROUND);
+        JLabel welcome = new JLabel("Welcome!");
+        welcome.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 24));
+        welcome.setForeground(HEADER_GREEN);
+        JLabel hint = new JLabel("<html><center>Use the menu on the left to manage<br>"
+                + "customers and reservations.</center></html>");
+        hint.setFont(PLAIN);
+
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.insets = new Insets(8, 8, 8, 8);
+        panel.add(welcome, c);
+        panel.add(hint, c);
+        return panel;
+    }
+
+    // A page with a green title; rows are added from top to bottom
+    private JPanel createForm(String title) {
+        JPanel form = new JPanel();
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
+        form.setBackground(BACKGROUND);
+        form.setBorder(BorderFactory.createEmptyBorder(22, 26, 10, 18));
+
+        JLabel label = new JLabel(title);
+        label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+        label.setForeground(HEADER_GREEN);
+        JPanel titleRow = new JPanel(new BorderLayout());
+        titleRow.setBackground(BACKGROUND);
+        titleRow.setBorder(BorderFactory.createMatteBorder(0, 0, 2, 0, HEADER_GREEN));
+        titleRow.add(label, BorderLayout.WEST);
+        titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        form.add(titleRow);
+        form.add(Box.createVerticalStrut(10));
+        return form;
+    }
+
+    // Adds one row: a label and its input
+    private void addRow(JPanel form, String text, JComponent input) {
+        JPanel row = createRow();
+        JLabel label = new JLabel(text);
+        label.setFont(PLAIN);
+        label.setPreferredSize(new Dimension(150, 26));
+        label.setLabelFor(input);
+        row.add(label);
+        row.add(input);
+        form.add(row);
+    }
+
+    private JPanel createRow() {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4));
+        row.setBackground(BACKGROUND);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        return row;
+    }
+
+    private JTextField addField(JPanel form, String text) {
+        JTextField field = new JTextField(18);
+        field.setFont(PLAIN);
+        field.setBackground(TEXT_BACKGROUND);
+        addRow(form, text, field);
+        return field;
+    }
+
+    private JButton addActionButton(JPanel form, String text) {
+        JPanel row = createRow();
+        row.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+        JButton button = createButton(text, BUTTON_GREEN);
+        button.setMargin(new Insets(7, 18, 7, 18));
+        row.add(button);
+        form.add(row);
+        return button;
+    }
+
+    private JLabel addStatus(JPanel form) {
+        JPanel row = createRow();
+        JLabel status = new JLabel(" ");
+        status.setFont(PLAIN);
+        row.add(status);
+        form.add(row);
+        form.add(Box.createVerticalGlue());
+        return status;
+    }
+
+    private JPanel createAddCustomerPanel() {
+        JPanel form = createForm("Add New Customer");
+        nameField = addField(form, "Customer Name:");
+        customerIdField = addField(form, "Customer ID:");
+        emailField = addField(form, "Email:");
+        addCustomerButton = addActionButton(form, "Add Customer");
+        addCustomerStatus = addStatus(form);
+        addCustomerButton.addActionListener(e -> addCustomer());
+        return form;
+    }
+
+    private JPanel createAddReservationPanel() {
+        JPanel form = createForm("Add Reservation");
+        resCustomerIdField = addField(form, "Customer ID:");
+
+        footballRadio = new JRadioButton("Football Pitch", true);
+        padelRadio = new JRadioButton("Padel Court");
+        ButtonGroup group = new ButtonGroup();
+        group.add(footballRadio);
+        group.add(padelRadio);
+        JPanel radios = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        radios.setBackground(BACKGROUND);
+        for (JRadioButton radio : new JRadioButton[] {footballRadio, padelRadio}) {
+            radio.setBackground(BACKGROUND);
+            radio.setFont(PLAIN);
+            radio.addActionListener(e -> updatePitchInputs());
+            radios.add(radio);
+        }
+        addRow(form, "Pitch Type:", radios);
+
+        pitchIdField = addField(form, "Pitch ID:");
+        rateField = addField(form, "Hourly Rate:");
+        capacityField = addField(form, "Capacity:");
+        indoorBox = new JCheckBox("Indoor court");
+        indoorBox.setBackground(BACKGROUND);
+        indoorBox.setFont(PLAIN);
+        addRow(form, "Indoor:", indoorBox);
+        reservationIdField = addField(form, "Reservation ID:");
+        hoursField = addField(form, "Duration (hours):");
+        addReservationButton = addActionButton(form, "Add Reservation");
+        addReservationStatus = addStatus(form);
+        addReservationButton.addActionListener(e -> addReservation());
+        updatePitchInputs();
+        return form;
+    }
+
+    // Capacity is only for football, indoor is only for padel
+    private void updatePitchInputs() {
+        capacityField.setEnabled(footballRadio.isSelected());
+        indoorBox.setEnabled(padelRadio.isSelected());
+    }
+
+    private JPanel createRemoveCustomerPanel() {
+        JPanel form = createForm("Remove Customer");
+        removeCustomerField = addField(form, "Customer ID:");
+        removeCustomerButton = addActionButton(form, "Remove Customer");
+        removeCustomerStatus = addStatus(form);
+        removeCustomerButton.addActionListener(e -> removeCustomer());
+        return form;
+    }
+
+    private JPanel createRemoveReservationPanel() {
+        JPanel form = createForm("Remove Reservation");
+        removeReservationField = addField(form, "Reservation ID:");
+        removeReservationButton = addActionButton(form, "Remove Reservation");
+        removeReservationStatus = addStatus(form);
+        removeReservationButton.addActionListener(e -> removeReservation());
+        return form;
+    }
+
+    private JPanel createViewPanel() {
+        JPanel form = createForm("View Customer Reservations");
+        viewCustomerField = addField(form, "Customer ID:");
+        searchButton = addActionButton(form, "Search");
+        viewStatus = addStatus(form);
+        searchButton.addActionListener(e -> viewReservations());
+        return form;
+    }
+
+    private JPanel createEquipmentPanel() {
+        JPanel form = createForm("Equipment Renting Fee");
+        equipmentTypeField = addField(form, "Equipment Type:");
+        equipmentRateField = addField(form, "Hourly Rate:");
+        equipmentHoursField = addField(form, "Rent Hours:");
+        equipmentButton = addActionButton(form, "Calculate Fee");
+        equipmentStatus = addStatus(form);
+        equipmentButton.addActionListener(e -> calculateEquipmentFee());
+        return form;
+    }
+
+    // ---------- Actions ----------
+
+    private void addCustomer() {
+        try {
+            String name = readText(nameField, "Customer name");
+            int id = readPositiveInt(customerIdField, "Customer ID");
+            String email = readText(emailField, "Email");
+            if (!email.contains("@")) {
+                throw new IllegalArgumentException("Email must contain @.");
+            }
+            system.addCustomer(new Customer(name, id, email));
+            showSuccess(addCustomerStatus, "Customer added successfully!");
+        } catch (DuplicateCustomerException | IllegalArgumentException e) {
+            showError(addCustomerStatus, e.getMessage());
+        }
+    }
+
+    private void addReservation() {
+        try {
+            int customerId = readPositiveInt(resCustomerIdField, "Customer ID");
+            Customer customer = findCustomer(customerId);
+            int pitchId = readPositiveInt(pitchIdField, "Pitch ID");
+            double rate = readPositiveDouble(rateField, "Hourly rate");
+            Pitch pitch;
+            if (footballRadio.isSelected()) {
+                int capacity = readPositiveInt(capacityField, "Capacity");
+                pitch = new FootballPitch(pitchId, rate, capacity);
+            } else {
+                pitch = new PadelCourt(pitchId, rate, indoorBox.isSelected());
+            }
+            int hours = readPositiveInt(hoursField, "Duration");
+
+            // The system checks the reservation ID itself
+            Reservation r = system.addReservation(reservationIdField.getText(), customer, pitch, hours);
+            if (r == null) {
+                showError(addReservationStatus, system.getLastError());
+                return;
+            }
+            showSuccess(addReservationStatus, "Reservation added!  Fee: " + r.calculateFee() + " SAR");
+            showResult("Reservation Confirmed",
+                    "+ Reservation added successfully!\n\n" + r.getConfirmationText());
+        } catch (IllegalArgumentException e) {
+            showError(addReservationStatus, e.getMessage());
+        }
+    }
+
+    private void removeCustomer() {
+        try {
+            int id = readPositiveInt(removeCustomerField, "Customer ID");
+            findCustomer(id);
+            system.removeCustomer(id);
+            showSuccess(removeCustomerStatus, "Customer and their reservations removed.");
+        } catch (IllegalArgumentException e) {
+            showError(removeCustomerStatus, e.getMessage());
+        }
+    }
+
+    private void removeReservation() {
+        try {
+            int id = readPositiveInt(removeReservationField, "Reservation ID");
+            if (system.removeReservation(id)) {
+                showSuccess(removeReservationStatus, "Reservation removed successfully!");
+            } else {
+                showError(removeReservationStatus, "Reservation not found.");
+            }
+        } catch (IllegalArgumentException e) {
+            showError(removeReservationStatus, e.getMessage());
+        }
+    }
+
+    private void viewReservations() {
+        try {
+            Customer c = findCustomer(readPositiveInt(viewCustomerField, "Customer ID"));
+            showSuccess(viewStatus, "Results shown in the display window.");
+            showResult("Customer Reservations", system.getCustomerReservationsText(c));
+        } catch (IllegalArgumentException e) {
+            showError(viewStatus, e.getMessage());
+        }
+    }
+
+    private void calculateEquipmentFee() {
+        try {
+            String type = readText(equipmentTypeField, "Equipment type");
+            double rate = readPositiveDouble(equipmentRateField, "Hourly rate");
+            double hours = readPositiveDouble(equipmentHoursField, "Rent hours");
+            Equipment equipment = new Equipment(type, rate, hours);
+            if (!Double.isFinite(equipment.calculateFee())) {
+                throw new IllegalArgumentException("The numbers are too large.");
+            }
+            showSuccess(equipmentStatus, "Total fee: " + equipment.calculateFee() + " SAR");
+            showResult("Equipment Fee", equipment.toString());
+        } catch (IllegalArgumentException e) {
+            showError(equipmentStatus, e.getMessage());
+        }
+    }
+
+    void saveData() {
+        try {
+            system.saveToFile(customersFile, reservationsFile);
+            showMessage("Data saved successfully!", "Save Data", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IOException e) {
+            showMessage("Error saving data: " + e.getMessage(), "File Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    void loadData() {
+        try {
+            system.loadFromFile(customersFile, reservationsFile);
+            showMessage("Data loaded successfully!", "Load Data", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IOException | ClassNotFoundException e) {
+            showMessage("Error loading data: " + e.getMessage(), "File Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // Loads saved data when the program starts (nothing happens on first launch)
+    void loadOnStartup() {
+        if (new File(customersFile).exists() || new File(reservationsFile).exists()) {
+            loadData();
+        }
+    }
+
+    // ---------- Input helpers ----------
+    // NumberFormatException is a kind of IllegalArgumentException,
+    // so the actions above only need to catch the parent type.
+
+    private static String readText(JTextField field, String what) {
+        String text = field.getText().trim();
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException(what + " is required.");
+        }
+        return text;
+    }
+
+    private static int readPositiveInt(JTextField field, String what) {
+        String text = readText(field, what);
+        int value;
+        try {
+            value = Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(what + " must be a whole number.");
+        }
+        if (value <= 0) {
+            throw new IllegalArgumentException(what + " must be positive.");
+        }
+        return value;
+    }
+
+    private static double readPositiveDouble(JTextField field, String what) {
+        String text = readText(field, what);
+        double value;
+        try {
+            value = Double.parseDouble(text);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(what + " must be a number.");
+        }
+        if (!Double.isFinite(value) || value <= 0) {
+            throw new IllegalArgumentException(what + " must be a positive number.");
+        }
+        return value;
+    }
+
+    private Customer findCustomer(int id) {
+        Customer c = system.searchCustomer(id);
+        if (c == null) {
+            throw new IllegalArgumentException("Customer not found.");
+        }
+        return c;
+    }
+
+    // ---------- Output helpers ----------
+
+    private void showSuccess(JLabel status, String message) {
+        status.setForeground(OK_GREEN);
+        status.setText("+ " + message);
+    }
+
+    private void showError(JLabel status, String message) {
+        status.setForeground(ERROR_RED);
+        status.setText("Error: " + message);
+    }
+
+    // Pop-up dialog (tests override this)
+    protected void showMessage(String message, String title, int type) {
+        JOptionPane.showMessageDialog(this, message, title, type);
+    }
+
+    // Opens the second window (tests override this)
+    protected void showResult(String title, String text) {
+        ResultFrame frame = new ResultFrame(title, text);
+        frame.setLocationRelativeTo(this);
+        frame.setVisible(true);
+    }
+
+    // Second window that displays results and confirmations
+    static class ResultFrame extends JFrame {
+        private static final long serialVersionUID = 1L;
+
+        JTextArea textArea;
+        JButton closeButton;
+
+        ResultFrame(String title, String text) {
+            super(title);
+            setSize(720, 440);
+            setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+
+            textArea = new JTextArea(text);
+            textArea.setEditable(false);
+            textArea.setLineWrap(true);
+            textArea.setWrapStyleWord(true);
+            textArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+            textArea.setBackground(TEXT_BACKGROUND);
+            textArea.setMargin(new Insets(12, 14, 12, 14));
+            textArea.setCaretPosition(0);
+
+            closeButton = createButton("Close", BUTTON_GREEN);
+            closeButton.setMargin(new Insets(7, 24, 7, 24));
+            closeButton.addActionListener(e -> dispose());
+            JPanel bottom = new JPanel();
+            bottom.setBackground(TEXT_BACKGROUND);
+            bottom.add(closeButton);
+
+            JScrollPane scrollPane = new JScrollPane(textArea);
+            scrollPane.setBorder(BorderFactory.createEmptyBorder());
+
+            add(createHeader(title), BorderLayout.NORTH);
+            add(scrollPane, BorderLayout.CENTER);
+            add(bottom, BorderLayout.SOUTH);
+        }
+    }
+}

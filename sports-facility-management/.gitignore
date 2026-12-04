@@ -1,0 +1,5 @@
+bin/
+*.class
+*.dat
+graphify-out/cache/
+build/
