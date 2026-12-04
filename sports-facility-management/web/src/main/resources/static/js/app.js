@@ -1,11 +1,23 @@
+/** Immediately invoked wrapper that sets up the page enhancements without creating global names. */
 (() => {
   'use strict';
 
   if ('serviceWorker' in navigator) {
+    // Failure to register is ignored (the catch callback does nothing); the site works without a service worker.
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 
+  /**
+   * Attaches a confirmation step to one form.
+   *
+   * @param {HTMLFormElement} form a form with a data-confirm attribute
+   */
   document.querySelectorAll('form[data-confirm]').forEach((form) => {
+    /**
+     * Cancels the submission unless the person confirms the question.
+     *
+     * @param {SubmitEvent} event the submit event
+     */
     form.addEventListener('submit', (event) => {
       if (!window.confirm(form.dataset.confirm)) {
         event.preventDefault();
@@ -28,9 +40,16 @@
     const total = document.getElementById('total');
     const warning = document.getElementById('warning');
     let latest = 0;
+    /**
+     * Asks the server for the price of the current selection and shows the total and any warning.
+     * Redirected, failed and outdated answers are ignored.
+     *
+     * @returns {Promise<void>}
+     */
     booking.addEventListener('change', async () => {
       const query = new URLSearchParams(new FormData(booking));
       query.delete('_csrf');
+      // Each request gets a sequence number so that a slow, older answer cannot overwrite a newer one.
       const mine = ++latest;
       try {
         const response = await fetch(booking.dataset.quote + '?' + query, { headers: { Accept: 'application/json' } });
@@ -57,11 +76,18 @@
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const installed = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   const store = {
+    /**
+     * Reads whether the install hint was dismissed.
+     *
+     * @returns {?string} the stored flag, or null if absent or storage is unavailable
+     */
     get() { try { return localStorage.getItem('a2hs-dismissed'); } catch (e) { return null; } },
+    /** Remembers that the hint was dismissed, if storage is available. */
     set() { try { localStorage.setItem('a2hs-dismissed', '1'); } catch (e) { /* private mode */ } }
   };
   if (hint && ios && !installed && !store.get()) {
     hint.hidden = false;
+    /** Registers the close button: its click handler hides the hint and remembers the choice. */
     document.getElementById('a2hs-close').addEventListener('click', () => {
       hint.hidden = true;
       store.set();

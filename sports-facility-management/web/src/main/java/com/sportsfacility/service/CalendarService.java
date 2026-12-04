@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 
 import com.sportsfacility.domain.Reservation;
 
-/** iCalendar (RFC 5545) file for one reservation. */
+/** Builds the iCalendar (RFC 5545) file for one reservation. */
 @Service
 public class CalendarService {
     private static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
@@ -21,10 +21,22 @@ public class CalendarService {
 
     private final Labels labels;
 
+    /**
+     * Creates the service.
+     *
+     * @param labels translated texts
+     */
     public CalendarService(Labels labels) {
         this.labels = labels;
     }
 
+    /**
+     * Renders a reservation as a calendar with one event, with times in UTC.
+     *
+     * @param r the reservation
+     * @param locale language of the summary and description
+     * @return the file content with CRLF line endings
+     */
     public String ics(Reservation r, Locale locale) {
         String number = Integer.toString(r.getReservationId());
         StringBuilder out = new StringBuilder();
@@ -44,16 +56,33 @@ public class CalendarService {
         return out.toString();
     }
 
+    /**
+     * Interprets a local time as Riyadh time.
+     *
+     * @param time the local time
+     * @return the instant
+     */
     private static Instant instant(LocalDateTime time) {
         return time.atZone(RIYADH).toInstant();
     }
 
+    /**
+     * Escapes a text value: backslash, semicolon, comma and line feed are escaped and carriage returns removed.
+     *
+     * @param value the text
+     * @return the escaped text
+     */
     static String escape(String value) {
         return value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", "")
                 .replace("\n", "\\n");
     }
 
-    /** Lines are folded at 75 octets without splitting a character. */
+    /**
+     * Appends one content line. Lines are folded at 75 octets without splitting a character.
+     *
+     * @param out the target
+     * @param content the unfolded line
+     */
     private static void line(StringBuilder out, String content) {
         int used = 0;
         for (int i = 0; i < content.length();) {
@@ -61,6 +90,7 @@ public class CalendarService {
             String character = Character.toString(codePoint);
             int bytes = character.getBytes(StandardCharsets.UTF_8).length;
             if (used + bytes > 75) {
+                // The leading space of a continuation line counts as one of its 75 octets.
                 out.append("\r\n ");
                 used = 1;
             }

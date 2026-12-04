@@ -15,10 +15,20 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
+/** Generates QR code pictures. */
 public final class QrCodes {
+    /** Prevents instantiation. */
     private QrCodes() {
     }
 
+    /**
+     * Draws a black and white QR code with error correction level M and a margin of 3 modules.
+     *
+     * @param text the content
+     * @param size requested width and height in pixels
+     * @return the picture
+     * @throws IllegalStateException if the content cannot be encoded
+     */
     public static BufferedImage image(String text, int size) {
         try {
             BitMatrix matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size,
@@ -36,6 +46,15 @@ public final class QrCodes {
         }
     }
 
+    /**
+     * Creates a QR code as PNG.
+     *
+     * @param text the content
+     * @param size requested width and height in pixels
+     * @return the PNG bytes
+     * @throws IllegalStateException if the content cannot be encoded
+     * @throws UncheckedIOException if the picture cannot be written
+     */
     public static byte[] png(String text, int size) {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             ImageIO.write(image(text, size), "png", out);

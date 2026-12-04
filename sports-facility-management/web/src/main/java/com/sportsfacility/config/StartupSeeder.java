@@ -24,7 +24,10 @@ import com.sportsfacility.service.BookingService;
 import com.sportsfacility.store.DataStore;
 import com.sportsfacility.store.EquipmentOffer;
 
-/** Runs before the web server accepts requests. */
+/**
+ * Runs before the web server accepts requests: ensures the configured administrator exists and, in demo mode,
+ * creates demo accounts and sample reservations.
+ */
 @Component
 public class StartupSeeder implements SmartInitializingSingleton {
     public static final String DEMO_ADMIN_EMAIL = "admin@demo.example";
@@ -37,6 +40,14 @@ public class StartupSeeder implements SmartInitializingSingleton {
     private final DataStore store;
     private final Clock clock;
 
+    /**
+     * Creates the seeder.
+     *
+     * @param properties the application properties
+     * @param accounts the account service
+     * @param store the data store
+     * @param clock the application clock
+     */
     public StartupSeeder(AppProperties properties, AccountService accounts, DataStore store, Clock clock) {
         this.properties = properties;
         this.accounts = accounts;
@@ -44,6 +55,12 @@ public class StartupSeeder implements SmartInitializingSingleton {
         this.clock = clock;
     }
 
+    /**
+     * Performs the start-up work once all singleton beans exist.
+     *
+     * @throws IllegalStateException if only one of the administrator e-mail and password is set, or the
+     *     administrator cannot be set up
+     */
     @Override
     public void afterSingletonsInstantiated() {
         boolean email = !properties.adminEmail().isBlank();
@@ -59,6 +76,10 @@ public class StartupSeeder implements SmartInitializingSingleton {
         }
     }
 
+    /**
+     * Creates the demo administrator, the demo customer and four sample customers. Sample reservations are added
+     * only if all the customer accounts are usable demo accounts and there are no reservations yet.
+     */
     private void seedDemo() {
         demoAccount("Demo Admin", DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD, Role.ADMIN);
         Customer main = demoAccount("عميل تجريبي", DEMO_CUSTOMER_EMAIL, DEMO_CUSTOMER_PASSWORD, Role.CUSTOMER);
@@ -73,7 +94,16 @@ public class StartupSeeder implements SmartInitializingSingleton {
         seedReservations(main, others);
     }
 
-    /** Returns null when the address belongs to an account that is not a demo account. */
+    /**
+     * Returns the demo account with the given address, creating it if it does not exist.
+     *
+     * @param name display name for a new account
+     * @param email address of the account
+     * @param password password for a new account
+     * @param role role of a new account
+     * @return the account, or {@code null} if the address belongs to an account that is not a demo account
+     * @throws IllegalStateException if the address is taken while the account is being created
+     */
     private Customer demoAccount(String name, String email, String password, Role role) {
         var existing = accounts.findByEmail(email);
         if (existing.isPresent()) {
@@ -86,13 +116,24 @@ public class StartupSeeder implements SmartInitializingSingleton {
         }
     }
 
+    /**
+     * Generates a random password for the sample customers.
+     *
+     * @return 24 random bytes, Base64 encoded
+     */
     private static String randomPassword() {
         byte[] random = new byte[24];
         new SecureRandom().nextBytes(random);
         return Base64.getEncoder().encodeToString(random);
     }
 
-    /** Past and upcoming sample bookings relative to today, so that the reports have something to show. */
+    /**
+     * Creates past and upcoming sample bookings, from 29 days ago to 5 days ahead, so that the reports have
+     * something to show. The random generator has a fixed seed. All reservations are saved in one transaction.
+     *
+     * @param main the demo customer, who receives a little history and one upcoming booking
+     * @param others the sample customers who receive the remaining bookings
+     */
     private void seedReservations(Customer main, List<Customer> others) {
         Random random = new Random(7);
         LocalDate today = LocalDate.now(clock);
@@ -105,10 +146,13 @@ public class StartupSeeder implements SmartInitializingSingleton {
                 for (int n = 0; n < perDay; n++) {
                     Pitch pitch = store.catalog().pitches().get(random.nextInt(store.catalog().pitches().size()));
                     int hours = 1 + random.nextInt(2);
+                    // About seven bookings in ten start in the evening (16:00 to 22:00), the rest between 08:00
+                    // and 15:00.
                     int start = random.nextInt(10) < 7 ? 16 + random.nextInt(7) : BookingService.OPENING_HOUR
                             + random.nextInt(8);
                     start = Math.min(start, 24 - hours);
                     int s = start;
+                    // A candidate that collides with an earlier sample booking is simply dropped.
                     if (items.stream().anyMatch(r -> r.overlaps(pitch.getFacilityID(), date, s, hours))) {
                         continue;
                     }

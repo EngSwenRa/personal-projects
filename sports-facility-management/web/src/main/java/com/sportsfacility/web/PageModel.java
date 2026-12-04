@@ -19,11 +19,26 @@ class PageModel implements HandlerInterceptor {
     private final Labels labels;
     private final AppProperties properties;
 
+    /**
+     * Creates the interceptor.
+     *
+     * @param labels translated texts and formats
+     * @param properties the application properties
+     */
     PageModel(Labels labels, AppProperties properties) {
         this.labels = labels;
         this.properties = properties;
     }
 
+    /**
+     * Adds language, direction, theme, formatting helper, demo information, signed-in user and return address to the
+     * model of every rendered view. Redirects and responses without a view are left alone.
+     *
+     * @param request the request
+     * @param response the response
+     * @param handler the handler that ran
+     * @param view the view and model, may be {@code null}
+     */
     @Override
     public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler,
             ModelAndView view) {

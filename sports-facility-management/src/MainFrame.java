@@ -4,7 +4,10 @@ import java.io.File;
 import java.io.IOException;
 import javax.swing.*;
 
-// Main window of the program (entry point)
+/**
+ * Main window and entry point of the desktop program. A sidebar switches between the pages,
+ * and the actions on those pages work on a {@link ReservationSystem}.
+ */
 public class MainFrame extends JFrame {
     private static final long serialVersionUID = 1L;
 
@@ -58,10 +61,20 @@ public class MainFrame extends JFrame {
     JButton equipmentButton;
     JLabel equipmentStatus;
 
+    /**
+     * Creates the window using {@code customers.dat} and {@code reservations.dat} in the working directory.
+     */
     public MainFrame() {
         this("customers.dat", "reservations.dat");
     }
 
+    /**
+     * Builds the window with all its pages and opens the home page. No data is loaded here,
+     * and the window is not made visible.
+     *
+     * @param customersFile    path of the file used to save and load customers
+     * @param reservationsFile path of the file used to save and load reservations
+     */
     @SuppressWarnings("this-escape") // normal when building a Swing window
     public MainFrame(String customersFile, String reservationsFile) {
         this.customersFile = customersFile;
@@ -88,6 +101,11 @@ public class MainFrame extends JFrame {
         selectNav(homeNav);
     }
 
+    /**
+     * Starts the program: on the Swing event thread, shows the main window and then loads saved data.
+     *
+     * @param args command-line arguments, not used
+     */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             MainFrame frame = new MainFrame();
@@ -98,6 +116,12 @@ public class MainFrame extends JFrame {
 
     // ---------- Layout ----------
 
+    /**
+     * Creates the green header bar of a window.
+     *
+     * @param text the title shown in the bar
+     * @return the header panel
+     */
     private static JPanel createHeader(String text) {
         JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 12));
         header.setBackground(HEADER_GREEN);
@@ -108,6 +132,12 @@ public class MainFrame extends JFrame {
         return header;
     }
 
+    /**
+     * Creates the sidebar with its navigation buttons and attaches their actions. It also
+     * assigns the button fields.
+     *
+     * @return the sidebar panel
+     */
     private JPanel createSidebar() {
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
@@ -138,6 +168,13 @@ public class MainFrame extends JFrame {
         return sidebar;
     }
 
+    /**
+     * Creates a sidebar button and adds it, followed by a small gap.
+     *
+     * @param sidebar the sidebar panel
+     * @param text    the button label
+     * @return the new button
+     */
     private JButton addNavButton(JPanel sidebar, String text) {
         JButton button = createButton(text, HEADER_GREEN);
         button.setFont(PLAIN);
@@ -152,6 +189,13 @@ public class MainFrame extends JFrame {
         return button;
     }
 
+    /**
+     * Creates a flat button with white bold text.
+     *
+     * @param text  the button label
+     * @param color the background color
+     * @return the new button
+     */
     private static JButton createButton(String text, Color color) {
         JButton button = new JButton(text);
         button.setBackground(color);
@@ -163,12 +207,22 @@ public class MainFrame extends JFrame {
         return button;
     }
 
+    /**
+     * Opens a page and highlights its sidebar button.
+     *
+     * @param name the card name of the page
+     * @param nav  the sidebar button of the page
+     */
     private void showCard(String name, JButton nav) {
         cardLayout.show(cards, name);
         selectNav(nav);
     }
 
-    // Highlights the sidebar button of the open page
+    /**
+     * Highlights the sidebar button of the open page and restores the previously highlighted one.
+     *
+     * @param nav the button to highlight
+     */
     private void selectNav(JButton nav) {
         if (selectedNav != null) {
             selectedNav.setBackground(HEADER_GREEN);
@@ -177,6 +231,11 @@ public class MainFrame extends JFrame {
         selectedNav.setBackground(SELECTED_GREEN);
     }
 
+    /**
+     * Creates the welcome page.
+     *
+     * @return the page panel
+     */
     private JPanel createHomePanel() {
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setBackground(BACKGROUND);
@@ -195,7 +254,12 @@ public class MainFrame extends JFrame {
         return panel;
     }
 
-    // A page with a green title; rows are added from top to bottom
+    /**
+     * Creates an empty page with an underlined green title; rows are added from top to bottom.
+     *
+     * @param title the page title
+     * @return the form panel
+     */
     private JPanel createForm(String title) {
         JPanel form = new JPanel();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
@@ -216,7 +280,13 @@ public class MainFrame extends JFrame {
         return form;
     }
 
-    // Adds one row: a label and its input
+    /**
+     * Adds one row made of a label and its input component.
+     *
+     * @param form  the form to add to
+     * @param text  the label text
+     * @param input the input component
+     */
     private void addRow(JPanel form, String text, JComponent input) {
         JPanel row = createRow();
         JLabel label = new JLabel(text);
@@ -228,6 +298,11 @@ public class MainFrame extends JFrame {
         form.add(row);
     }
 
+    /**
+     * Creates an empty left-aligned row for a form.
+     *
+     * @return the row panel
+     */
     private JPanel createRow() {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4));
         row.setBackground(BACKGROUND);
@@ -236,6 +311,13 @@ public class MainFrame extends JFrame {
         return row;
     }
 
+    /**
+     * Adds a labelled text field to a form.
+     *
+     * @param form the form to add to
+     * @param text the label text
+     * @return the new text field
+     */
     private JTextField addField(JPanel form, String text) {
         JTextField field = new JTextField(18);
         field.setFont(PLAIN);
@@ -244,6 +326,13 @@ public class MainFrame extends JFrame {
         return field;
     }
 
+    /**
+     * Adds a row with the action button of a form. No listener is attached here.
+     *
+     * @param form the form to add to
+     * @param text the button label
+     * @return the new button
+     */
     private JButton addActionButton(JPanel form, String text) {
         JPanel row = createRow();
         row.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
@@ -255,6 +344,12 @@ public class MainFrame extends JFrame {
         return button;
     }
 
+    /**
+     * Adds the status line of a form, initially blank, followed by flexible space.
+     *
+     * @param form the form to add to
+     * @return the status label
+     */
     private JLabel addStatus(JPanel form) {
         JPanel row = createRow();
         JLabel status = new JLabel(" ");
@@ -265,6 +360,11 @@ public class MainFrame extends JFrame {
         return status;
     }
 
+    /**
+     * Creates the "Add Customer" page and assigns its component fields.
+     *
+     * @return the page panel
+     */
     private JPanel createAddCustomerPanel() {
         JPanel form = createForm("Add New Customer");
         nameField = addField(form, "Customer Name:");
@@ -276,6 +376,11 @@ public class MainFrame extends JFrame {
         return form;
     }
 
+    /**
+     * Creates the "Add Reservation" page, including the pitch type choice, and assigns its component fields.
+     *
+     * @return the page panel
+     */
     private JPanel createAddReservationPanel() {
         JPanel form = createForm("Add Reservation");
         resCustomerIdField = addField(form, "Customer ID:");
@@ -311,12 +416,20 @@ public class MainFrame extends JFrame {
         return form;
     }
 
-    // Capacity is only for football, indoor is only for padel
+    /**
+     * Enables the inputs that apply to the selected pitch type: capacity for football,
+     * the indoor check box for padel.
+     */
     private void updatePitchInputs() {
         capacityField.setEnabled(footballRadio.isSelected());
         indoorBox.setEnabled(padelRadio.isSelected());
     }
 
+    /**
+     * Creates the "Remove Customer" page and assigns its component fields.
+     *
+     * @return the page panel
+     */
     private JPanel createRemoveCustomerPanel() {
         JPanel form = createForm("Remove Customer");
         removeCustomerField = addField(form, "Customer ID:");
@@ -326,6 +439,11 @@ public class MainFrame extends JFrame {
         return form;
     }
 
+    /**
+     * Creates the "Remove Reservation" page and assigns its component fields.
+     *
+     * @return the page panel
+     */
     private JPanel createRemoveReservationPanel() {
         JPanel form = createForm("Remove Reservation");
         removeReservationField = addField(form, "Reservation ID:");
@@ -335,6 +453,11 @@ public class MainFrame extends JFrame {
         return form;
     }
 
+    /**
+     * Creates the page for viewing the reservations of a customer and assigns its component fields.
+     *
+     * @return the page panel
+     */
     private JPanel createViewPanel() {
         JPanel form = createForm("View Customer Reservations");
         viewCustomerField = addField(form, "Customer ID:");
@@ -344,6 +467,11 @@ public class MainFrame extends JFrame {
         return form;
     }
 
+    /**
+     * Creates the equipment fee page and assigns its component fields.
+     *
+     * @return the page panel
+     */
     private JPanel createEquipmentPanel() {
         JPanel form = createForm("Equipment Renting Fee");
         equipmentTypeField = addField(form, "Equipment Type:");
@@ -357,6 +485,10 @@ public class MainFrame extends JFrame {
 
     // ---------- Actions ----------
 
+    /**
+     * Handles the "Add Customer" button: reads and checks the inputs, adds the customer and
+     * shows the outcome in the status line. Invalid input and duplicate IDs are reported there.
+     */
     private void addCustomer() {
         try {
             String name = readText(nameField, "Customer name");
@@ -372,6 +504,11 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Handles the "Add Reservation" button: reads the inputs, builds the pitch of the selected type
+     * and asks the system to add the reservation. On success it also opens a confirmation window;
+     * errors are shown in the status line.
+     */
     private void addReservation() {
         try {
             int customerId = readPositiveInt(resCustomerIdField, "Customer ID");
@@ -401,6 +538,10 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Handles the "Remove Customer" button: removes the customer with the typed ID and that
+     * customer's reservations, without asking for confirmation. Errors are shown in the status line.
+     */
     private void removeCustomer() {
         try {
             int id = readPositiveInt(removeCustomerField, "Customer ID");
@@ -412,6 +553,10 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Handles the "Remove Reservation" button: removes the reservation with the typed ID and
+     * shows the outcome in the status line.
+     */
     private void removeReservation() {
         try {
             int id = readPositiveInt(removeReservationField, "Reservation ID");
@@ -425,6 +570,10 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Handles the "Search" button: shows the reservations of the customer with the typed ID in
+     * a result window. Errors are shown in the status line.
+     */
     private void viewReservations() {
         try {
             Customer c = findCustomer(readPositiveInt(viewCustomerField, "Customer ID"));
@@ -435,6 +584,10 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Handles the "Calculate Fee" button: computes the fee for the typed equipment and shows it.
+     * The equipment is not stored. Errors are shown in the status line.
+     */
     private void calculateEquipmentFee() {
         try {
             String type = readText(equipmentTypeField, "Equipment type");
@@ -451,6 +604,9 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Saves the data to the two files and reports success or failure in a dialog.
+     */
     void saveData() {
         try {
             system.saveToFile(customersFile, reservationsFile);
@@ -460,6 +616,10 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Replaces the current data with the saved files and reports success or failure in a dialog.
+     * If loading fails, the current data is kept.
+     */
     void loadData() {
         try {
             system.loadFromFile(customersFile, reservationsFile);
@@ -469,7 +629,10 @@ public class MainFrame extends JFrame {
         }
     }
 
-    // Loads saved data when the program starts (nothing happens on first launch)
+    /**
+     * Loads saved data when the program starts, if at least one of the two files exists.
+     * Nothing happens on first launch.
+     */
     void loadOnStartup() {
         if (new File(customersFile).exists() || new File(reservationsFile).exists()) {
             loadData();
@@ -480,6 +643,14 @@ public class MainFrame extends JFrame {
     // NumberFormatException is a kind of IllegalArgumentException,
     // so the actions above only need to catch the parent type.
 
+    /**
+     * Reads a required text input.
+     *
+     * @param field the text field
+     * @param what  the input name used in the error message
+     * @return the text without surrounding whitespace
+     * @throws IllegalArgumentException if the field is blank
+     */
     private static String readText(JTextField field, String what) {
         String text = field.getText().trim();
         if (text.isEmpty()) {
@@ -488,6 +659,14 @@ public class MainFrame extends JFrame {
         return text;
     }
 
+    /**
+     * Reads a required positive whole number.
+     *
+     * @param field the text field
+     * @param what  the input name used in the error message
+     * @return the number
+     * @throws IllegalArgumentException if the field is blank, not a whole number in the {@code int} range, or not positive
+     */
     private static int readPositiveInt(JTextField field, String what) {
         String text = readText(field, what);
         int value;
@@ -502,6 +681,14 @@ public class MainFrame extends JFrame {
         return value;
     }
 
+    /**
+     * Reads a required positive, finite number.
+     *
+     * @param field the text field
+     * @param what  the input name used in the error message
+     * @return the number
+     * @throws IllegalArgumentException if the field is blank, not a number, not finite, or not positive
+     */
     private static double readPositiveDouble(JTextField field, String what) {
         String text = readText(field, what);
         double value;
@@ -510,12 +697,20 @@ public class MainFrame extends JFrame {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(what + " must be a number.");
         }
+        // parseDouble accepts "NaN" and "Infinity", so check for a finite value
         if (!Double.isFinite(value) || value <= 0) {
             throw new IllegalArgumentException(what + " must be a positive number.");
         }
         return value;
     }
 
+    /**
+     * Finds a customer that must exist.
+     *
+     * @param id the customer ID
+     * @return the stored customer
+     * @throws IllegalArgumentException if there is no customer with that ID
+     */
     private Customer findCustomer(int id) {
         Customer c = system.searchCustomer(id);
         if (c == null) {
@@ -526,35 +721,67 @@ public class MainFrame extends JFrame {
 
     // ---------- Output helpers ----------
 
+    /**
+     * Shows a success message in green in a status line.
+     *
+     * @param status  the status label
+     * @param message the message
+     */
     private void showSuccess(JLabel status, String message) {
         status.setForeground(OK_GREEN);
         status.setText("+ " + message);
     }
 
+    /**
+     * Shows an error message in red in a status line.
+     *
+     * @param status  the status label
+     * @param message the message
+     */
     private void showError(JLabel status, String message) {
         status.setForeground(ERROR_RED);
         status.setText("Error: " + message);
     }
 
-    // Pop-up dialog (tests override this)
+    /**
+     * Shows a pop-up dialog. Tests override this method.
+     *
+     * @param message the message
+     * @param title   the dialog title
+     * @param type    a {@link JOptionPane} message type constant
+     */
     protected void showMessage(String message, String title, int type) {
         JOptionPane.showMessageDialog(this, message, title, type);
     }
 
-    // Opens the second window (tests override this)
+    /**
+     * Opens a second window showing a result. Tests override this method.
+     *
+     * @param title the window title
+     * @param text  the text to show
+     */
     protected void showResult(String title, String text) {
         ResultFrame frame = new ResultFrame(title, text);
         frame.setLocationRelativeTo(this);
         frame.setVisible(true);
     }
 
-    // Second window that displays results and confirmations
+    /**
+     * Second window that displays results and confirmations as read-only text.
+     */
     static class ResultFrame extends JFrame {
         private static final long serialVersionUID = 1L;
 
         JTextArea textArea;
         JButton closeButton;
 
+        /**
+         * Builds the result window with a header, a scrollable text area and a close button.
+         * The window is not made visible here.
+         *
+         * @param title the window and header title
+         * @param text  the text to show
+         */
         ResultFrame(String title, String text) {
             super(title);
             setSize(720, 440);

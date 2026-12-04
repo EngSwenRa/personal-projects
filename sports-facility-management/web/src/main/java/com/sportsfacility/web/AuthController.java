@@ -13,24 +13,49 @@ import com.sportsfacility.domain.DuplicateCustomerException;
 import com.sportsfacility.service.AccountService;
 import com.sportsfacility.service.PasswordPolicy;
 
+/** Sign-in and registration pages. Sign-in itself is handled by Spring Security. */
 @Controller
 public class AuthController {
     private final AccountService accounts;
 
+    /**
+     * Creates the controller.
+     *
+     * @param accounts the account service
+     */
     public AuthController(AccountService accounts) {
         this.accounts = accounts;
     }
 
+    /**
+     * {@code GET /login}: shows the sign-in form.
+     *
+     * @param model the page model
+     * @return the sign-in view
+     */
     @GetMapping("/login")
     String login(Model model) {
         return "login";
     }
 
+    /**
+     * {@code GET /register}: shows the empty registration form.
+     *
+     * @param form the form object
+     * @return the registration view
+     */
     @GetMapping("/register")
     String registerPage(@ModelAttribute("form") RegisterForm form) {
         return "register";
     }
 
+    /**
+     * {@code POST /register}: validates the form and creates a customer account.
+     *
+     * @param form the submitted form
+     * @param errors validation results
+     * @return a redirect to the sign-in page on success, otherwise the form with errors
+     */
     @PostMapping("/register")
     String register(@Valid @ModelAttribute("form") RegisterForm form, BindingResult errors) {
         if (!PasswordPolicy.longEnough(form.getPassword())) {

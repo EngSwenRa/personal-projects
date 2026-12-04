@@ -27,7 +27,10 @@ import com.sportsfacility.service.CalendarService;
 import com.sportsfacility.service.InvoiceService;
 import com.sportsfacility.service.QrCodes;
 
-/** A reservation that the signed-in customer may not see is reported as not found. */
+/**
+ * Pages and downloads of reservations. A reservation that the signed-in customer may not see is reported as not
+ * found.
+ */
 @Controller
 public class TicketController {
     private static final String ID = "/tickets/{id:\\d{1,9}}";
@@ -37,6 +40,14 @@ public class TicketController {
     private final CalendarService calendar;
     private final VerificationLinks links;
 
+    /**
+     * Creates the controller.
+     *
+     * @param bookings the booking service
+     * @param invoices the invoice service
+     * @param calendar the calendar service
+     * @param links the verification link builder
+     */
     public TicketController(BookingService bookings, InvoiceService invoices, CalendarService calendar,
             VerificationLinks links) {
         this.bookings = bookings;
@@ -45,6 +56,13 @@ public class TicketController {
         this.links = links;
     }
 
+    /**
+     * {@code GET /tickets}: lists the user's upcoming reservations and history.
+     *
+     * @param user the signed-in user
+     * @param model the page model
+     * @return the list view
+     */
     @GetMapping("/tickets")
     String list(@AuthenticationPrincipal AppUser user, Model model) {
         List<Reservation> mine = bookings.forCustomer(user.getId());
@@ -56,6 +74,15 @@ public class TicketController {
         return "tickets";
     }
 
+    /**
+     * {@code GET /tickets/{id}}: shows one ticket.
+     *
+     * @param id reservation ID
+     * @param user the signed-in user
+     * @param model the page model
+     * @return the ticket view
+     * @throws ResponseStatusException with 404 if the reservation is not visible to the user
+     */
     @GetMapping(ID)
     String show(@PathVariable int id, @AuthenticationPrincipal AppUser user, Model model) {
         Reservation reservation = find(id, user);
@@ -66,11 +93,28 @@ public class TicketController {
         return "ticket";
     }
 
+    /**
+     * {@code GET /tickets/{id}/qr.png}: returns the verification QR code.
+     *
+     * @param id reservation ID
+     * @param user the signed-in user
+     * @return the PNG picture
+     * @throws ResponseStatusException with 404 if the reservation is not visible to the user
+     */
     @GetMapping(value = ID + "/qr.png", produces = MediaType.IMAGE_PNG_VALUE)
     ResponseEntity<byte[]> qr(@PathVariable int id, @AuthenticationPrincipal AppUser user) {
         return ResponseEntity.ok(QrCodes.png(links.url(find(id, user)), 480));
     }
 
+    /**
+     * {@code GET /tickets/{id}/invoice.pdf}: downloads the invoice.
+     *
+     * @param id reservation ID
+     * @param user the signed-in user
+     * @param locale language of the invoice
+     * @return the PDF attachment
+     * @throws ResponseStatusException with 404 if the reservation is not visible to the user
+     */
     @GetMapping(ID + "/invoice.pdf")
     ResponseEntity<byte[]> invoice(@PathVariable int id, @AuthenticationPrincipal AppUser user, Locale locale) {
         Reservation reservation = find(id, user);
@@ -78,6 +122,15 @@ public class TicketController {
                 invoices.pdf(reservation, locale, links.url(reservation)));
     }
 
+    /**
+     * {@code GET /tickets/{id}/calendar.ics}: downloads the calendar file.
+     *
+     * @param id reservation ID
+     * @param user the signed-in user
+     * @param locale language of the event
+     * @return the calendar attachment
+     * @throws ResponseStatusException with 404 if the reservation is not visible to the user
+     */
     @GetMapping(ID + "/calendar.ics")
     ResponseEntity<byte[]> calendar(@PathVariable int id, @AuthenticationPrincipal AppUser user, Locale locale) {
         Reservation reservation = find(id, user);
@@ -85,6 +138,16 @@ public class TicketController {
                 calendar.ics(reservation, locale).getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * {@code POST /tickets/{id}/cancel}: cancels a reservation.
+     *
+     * @param id reservation ID
+     * @param user the signed-in user
+     * @param model the page model
+     * @param response used to set the status when cancelling is refused
+     * @return a redirect to the ticket, or the ticket view with an error
+     * @throws ResponseStatusException with 404 if the reservation is not visible to the user
+     */
     @PostMapping(ID + "/cancel")
     String cancel(@PathVariable int id, @AuthenticationPrincipal AppUser user, Model model,
             HttpServletResponse response) {
@@ -101,11 +164,27 @@ public class TicketController {
         }
     }
 
+    /**
+     * Returns a reservation the user may see.
+     *
+     * @param id reservation ID
+     * @param user the signed-in user
+     * @return the reservation
+     * @throws ResponseStatusException with 404 otherwise
+     */
     private Reservation find(int id, AppUser user) {
         return bookings.visibleTo(id, user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
+    /**
+     * Builds an attachment response.
+     *
+     * @param name file name
+     * @param type content type
+     * @param body content
+     * @return the response
+     */
     private static ResponseEntity<byte[]> download(String name, MediaType type, byte[] body) {
         return ResponseEntity.ok().contentType(type)
                 .header(HttpHeaders.CONTENT_DISPOSITION,

@@ -1,7 +1,14 @@
 
+/**
+ * Something that has a fee which can be calculated.
+ */
 public interface Payable {
 	
-	// Method that must be used to calculate a fee amount
+	/**
+	 * Calculates the fee amount.
+	 *
+	 * @return the fee
+	 */
 	double calculateFee();
 
 }

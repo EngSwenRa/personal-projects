@@ -32,6 +32,7 @@ import com.sportsfacility.service.Quote;
 import com.sportsfacility.service.Slot;
 import com.sportsfacility.store.DataStore;
 
+/** The booking pages: choosing a pitch, a time and equipment, quoting and confirming. */
 @Controller
 public class BookController {
     private static final String EQUIPMENT_PREFIX = "eq_";
@@ -40,24 +41,58 @@ public class BookController {
     private final DataStore store;
     private final Labels labels;
 
+    /**
+     * Creates the controller.
+     *
+     * @param bookings the booking service
+     * @param store the data store
+     * @param labels translated texts
+     */
     public BookController(BookingService bookings, DataStore store, Labels labels) {
         this.bookings = bookings;
         this.store = store;
         this.labels = labels;
     }
 
+    /**
+     * {@code GET /book}: lists the pitches.
+     *
+     * @param model the page model
+     * @return the pitch list view
+     */
     @GetMapping("/book")
     String pitches(Model model) {
         model.addAttribute("pitches", store.catalog().pitches());
         return "pitches";
     }
 
+    /**
+     * {@code GET /book/{pitchId}}: shows the time and equipment form for a pitch.
+     *
+     * @param pitchId facility ID
+     * @param params query parameters holding the current selection
+     * @param model the page model
+     * @return the booking view
+     * @throws ResponseStatusException with 404 for an unknown pitch
+     */
     @GetMapping("/book/{pitchId:\\d{1,6}}")
     String choose(@PathVariable int pitchId, @RequestParam Map<String, String> params, Model model) {
         page(pitch(pitchId), params, model, null);
         return "book";
     }
 
+    /**
+     * {@code POST /book/{pitchId}}: confirms a booking, or only redraws the page when {@code action} is {@code
+     * preview}.
+     *
+     * @param pitchId facility ID
+     * @param params the form fields
+     * @param user the signed-in user
+     * @param model the page model
+     * @param response used to set the status when booking is refused
+     * @return a redirect to the new ticket, or the booking view
+     * @throws ResponseStatusException with 404 for an unknown pitch
+     */
     @PostMapping("/book/{pitchId:\\d{1,6}}")
     String book(@PathVariable int pitchId, @RequestParam Map<String, String> params,
             @AuthenticationPrincipal AppUser user, Model model, HttpServletResponse response) {
@@ -76,9 +111,24 @@ public class BookController {
         }
     }
 
+    /**
+     * JSON answer of the quote request.
+     *
+     * @param total formatted total, {@code null} if the selection cannot be priced
+     * @param error translated warning or error, {@code null} if none
+     */
     public record QuoteAnswer(String total, String error) {
     }
 
+    /**
+     * {@code GET /book/{pitchId}/quote}: prices the current selection and warns if it could not be booked.
+     *
+     * @param pitchId facility ID
+     * @param params the selection
+     * @param locale language of the answer
+     * @return the total and an optional warning
+     * @throws ResponseStatusException with 404 for an unknown pitch
+     */
     @GetMapping("/book/{pitchId:\\d{1,6}}/quote")
     @ResponseBody
     QuoteAnswer quote(@PathVariable int pitchId, @RequestParam Map<String, String> params, Locale locale) {
@@ -87,9 +137,11 @@ public class BookController {
         try {
             Quote quote = bookings.price(pitch, clampHours(request.hours()), request.equipment());
             String warning = null;
+            // A total is returned even when the chosen time is not bookable; the problem is reported next to it.
             if (request.startHour() > 0) {
                 try {
                     bookings.quote(request);
+                    // Overlap preview: any chosen hour that is not free. The binding check happens when booking.
                     boolean busy = bookings.slots(pitchId, request.date()).stream()
                             .anyMatch(s -> s.hour() >= request.startHour()
                                     && s.hour() < request.startHour() + request.hours() && !s.free());
@@ -106,15 +158,35 @@ public class BookController {
         }
     }
 
+    /**
+     * Finds a pitch or answers not found.
+     *
+     * @param id facility ID
+     * @return the pitch
+     * @throws ResponseStatusException with 404 for an unknown pitch
+     */
     private Pitch pitch(int id) {
         return store.catalog().pitch(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
+    /**
+     * Limits a duration to the allowed range.
+     *
+     * @param hours the requested hours
+     * @return a value from 1 to the maximum duration
+     */
     private static int clampHours(int hours) {
         return Math.max(1, Math.min(BookingService.MAX_HOURS, hours));
     }
 
-    /** Reads the form leniently; anything unreadable becomes a value that the booking rules reject. */
+    /**
+     * Reads the form leniently; anything unreadable becomes a value that the booking rules reject. Equipment fields
+     * are the parameters prefixed {@code eq_}.
+     *
+     * @param pitchId facility ID
+     * @param params the parameters
+     * @return the request
+     */
     private BookingRequest request(int pitchId, Map<String, String> params) {
         Map<String, Integer> equipment = new LinkedHashMap<>();
         params.forEach((name, value) -> {
@@ -126,6 +198,13 @@ public class BookController {
                 number(params.get("hours"), -1), equipment);
     }
 
+    /**
+     * Parses an integer.
+     *
+     * @param text the text, may be {@code null}
+     * @param fallback value used if the text is missing or not a number
+     * @return the number
+     */
     private static int number(String text, int fallback) {
         try {
             return text == null ? fallback : Integer.parseInt(text.trim());
@@ -134,6 +213,12 @@ public class BookController {
         }
     }
 
+    /**
+     * Parses an ISO date.
+     *
+     * @param text the text, may be {@code null}
+     * @return the date, or {@code null} if missing or invalid
+     */
     private static LocalDate date(String text) {
         try {
             return text == null ? null : LocalDate.parse(text);
@@ -142,13 +227,30 @@ public class BookController {
         }
     }
 
+    /**
+     * An equipment choice on the booking page.
+     *
+     * @param code equipment code
+     * @param rate hourly rate
+     * @param quantity selected quantity
+     */
     public record Option(String code, java.math.BigDecimal rate, int quantity) {
     }
 
+    /**
+     * Fills the model of the booking page, replacing invalid selections with usable ones.
+     *
+     * @param pitch the pitch
+     * @param params the current selection
+     * @param model the page model
+     * @param error error to show, or {@code null}
+     */
     private void page(Pitch pitch, Map<String, String> params, Model model, BookingError error) {
         LocalDate today = bookings.today();
         BookingRequest request = request(pitch.getFacilityID(), params);
         LocalDate date = request.date();
+        // An invalid date falls back to today, or to tomorrow when no date was asked for and today has no free
+        // hour.
         if (date == null || date.isBefore(today) || date.isAfter(today.plusDays(BookingService.DAYS_AHEAD))) {
             date = today;
             if (bookings.slots(pitch.getFacilityID(), today).stream().noneMatch(Slot::free)
@@ -158,6 +260,7 @@ public class BookController {
         }
         List<Slot> slots = bookings.slots(pitch.getFacilityID(), date);
         int wanted = request.startHour();
+        // Keep the requested hour if still free, else take the first free hour, else -1.
         int start = slots.stream().filter(s -> s.free() && s.hour() == wanted).map(Slot::hour).findFirst()
                 .orElseGet(() -> slots.stream().filter(Slot::free).map(Slot::hour).findFirst().orElse(-1));
         int hours = params.containsKey("hours") ? clampHours(request.hours()) : 1;

@@ -36,6 +36,7 @@ import com.sportsfacility.service.ChartService;
 import com.sportsfacility.service.ReportService;
 import com.sportsfacility.service.TicketSigner;
 
+/** Administration pages under {@code /admin}: dashboard, reservations, reports, ticket verification and customers. */
 @Controller
 @RequestMapping("/admin")
 public class AdminController {
@@ -45,6 +46,15 @@ public class AdminController {
     private final ChartService charts;
     private final TicketSigner signer;
 
+    /**
+     * Creates the controller.
+     *
+     * @param bookings the booking service
+     * @param accounts the account service
+     * @param reports the report service
+     * @param charts the chart service
+     * @param signer the ticket signer
+     */
     public AdminController(BookingService bookings, AccountService accounts, ReportService reports,
             ChartService charts, TicketSigner signer) {
         this.bookings = bookings;
@@ -54,6 +64,13 @@ public class AdminController {
         this.signer = signer;
     }
 
+    /**
+     * {@code GET /admin}: shows today's confirmed bookings, the number of upcoming ones, the revenue of the last 30
+     * days and the number of customers.
+     *
+     * @param model the page model
+     * @return the dashboard view
+     */
     @GetMapping
     String dashboard(Model model) {
         LocalDate today = bookings.today();
@@ -68,6 +85,14 @@ public class AdminController {
         return "admin/dashboard";
     }
 
+    /**
+     * {@code GET /admin/reservations}: lists reservations.
+     *
+     * @param show {@code upcoming} (default, not yet ended, earliest first), {@code all} or {@code cancelled}; other
+     *     values act as {@code upcoming}
+     * @param model the page model
+     * @return the reservations view
+     */
     @GetMapping("/reservations")
     String reservations(@RequestParam(defaultValue = "upcoming") String show, Model model) {
         var now = bookings.now();
@@ -82,6 +107,14 @@ public class AdminController {
         return "admin/reservations";
     }
 
+    /**
+     * {@code POST /admin/reservations/{id}/cancel}: cancels a booking.
+     *
+     * @param id reservation ID
+     * @param user the signed-in administrator
+     * @return a redirect to the list, marked as cancelled or failed
+     * @throws ResponseStatusException with 404 if the error is of the not-found kind
+     */
     @PostMapping("/reservations/{id:\\d{1,9}}/cancel")
     String cancel(@PathVariable int id, @AuthenticationPrincipal AppUser user) {
         try {
@@ -95,6 +128,15 @@ public class AdminController {
         return "redirect:/admin/reservations?cancelled";
     }
 
+    /**
+     * {@code GET /admin/reports}: shows figures and charts for a period, by default the last 30 days.
+     *
+     * @param from first day as ISO date, optional
+     * @param to last day as ISO date, optional
+     * @param locale language of the charts
+     * @param model the page model
+     * @return the reports view
+     */
     @GetMapping("/reports")
     String report(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
             Locale locale, Model model) {
@@ -108,6 +150,14 @@ public class AdminController {
         return "admin/reports";
     }
 
+    /**
+     * {@code GET /admin/reports.csv}: downloads the rows of a period as CSV.
+     *
+     * @param from first day as ISO date, optional
+     * @param to last day as ISO date, optional
+     * @param locale language of the file
+     * @return the attachment
+     */
     @GetMapping("/reports.csv")
     ResponseEntity<byte[]> csv(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
             Locale locale) {
@@ -119,12 +169,26 @@ public class AdminController {
                 .body(reports.csv(report, locale).getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Builds the report for the requested period, defaulting to the 30 days ending today or on the given last day.
+     *
+     * @param from first day text, may be {@code null}
+     * @param to last day text, may be {@code null}
+     * @return the report
+     */
     private ReportService.Report range(String from, String to) {
         LocalDate today = bookings.today();
         LocalDate end = parse(to, today);
         return reports.report(parse(from, end.minusDays(29)), end);
     }
 
+    /**
+     * Parses an ISO date leniently.
+     *
+     * @param text the text, may be {@code null}
+     * @param fallback value used if the text is missing, invalid or outside the years 2000 to 2100
+     * @return the date
+     */
     private static LocalDate parse(String text, LocalDate fallback) {
         try {
             LocalDate date = text == null ? fallback : LocalDate.parse(text);
@@ -134,10 +198,19 @@ public class AdminController {
         }
     }
 
+    /** Outcome of a ticket verification. */
     public enum Verdict {
         VALID, CANCELLED, EXPIRED, INVALID
     }
 
+    /**
+     * {@code GET /admin/verify}: shows the verification form and, if a token is given, the verdict.
+     *
+     * @param token a ticket token or a whole verification address, optional
+     * @param model the page model
+     * @param response the response
+     * @return the verification view
+     */
     @GetMapping("/verify")
     String verify(@RequestParam(required = false) String token, Model model, HttpServletResponse response) {
         if (token != null && !token.isBlank()) {
@@ -145,6 +218,7 @@ public class AdminController {
             int marker = token.lastIndexOf("token=");
             String value = marker < 0 ? token : token.substring(marker + 6);
             Reservation reservation = signer.verify(value).orElse(null);
+            // Order matters: a bad signature, then cancellation, then a booking that has already ended.
             Verdict verdict = reservation == null ? Verdict.INVALID
                     : !reservation.isConfirmed() ? Verdict.CANCELLED
                     : !reservation.getEnd().isAfter(bookings.now()) ? Verdict.EXPIRED : Verdict.VALID;
@@ -155,6 +229,12 @@ public class AdminController {
         return "admin/verify";
     }
 
+    /**
+     * {@code GET /admin/customers}: lists all accounts with their number of confirmed bookings.
+     *
+     * @param model the page model
+     * @return the customers view
+     */
     @GetMapping("/customers")
     String customers(Model model) {
         Map<Integer, Long> counts = bookings.all().stream().filter(Reservation::isConfirmed)

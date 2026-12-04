@@ -4,6 +4,11 @@ package com.sportsfacility.domain;
 public class DuplicateCustomerException extends Exception {
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Creates the exception.
+     *
+     * @param message description of the problem
+     */
     public DuplicateCustomerException(String message) {
         super(message);
     }

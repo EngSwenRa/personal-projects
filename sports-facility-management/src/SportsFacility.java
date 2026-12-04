@@ -1,4 +1,7 @@
 
+/**
+ * Base class of every facility, identified by a facility ID.
+ */
 public abstract class SportsFacility implements java.io.Serializable {
 	private static final long serialVersionUID = 1L;
 	
@@ -6,20 +9,27 @@ public abstract class SportsFacility implements java.io.Serializable {
 
 	protected  int facilityID;
 	
-	// constructor to Set up the facility ID
-
+	/**
+	 * Sets up the facility ID.
+	 *
+	 * @param facilityID the facility ID
+	 */
 	public SportsFacility(int facilityID) {
 		this.facilityID=facilityID;
 	}
 
-	// getter method
-
+	/**
+	 * Returns the facility ID.
+	 *
+	 * @return the facility ID
+	 */
 	public int getFacilityID() {
 		return facilityID;
 	}
 
-	// Abstract method to print details 
-
+	/**
+	 * Prints the details of the facility.
+	 */
 	public abstract void display();
 
 

@@ -4,6 +4,10 @@ import java.math.BigDecimal;
 
 /** Anything that has a fee. */
 public interface Payable {
-    /** Fee in Saudi riyals. */
+    /**
+     * Computes the fee.
+     *
+     * @return the fee in Saudi riyals
+     */
     BigDecimal calculateFee();
 }

@@ -28,6 +28,13 @@ DEMO_MODE=true java -jar target/app.jar
 
 ثم افتح <http://localhost:8080>.
 
+## Documentation
+
+Every method is commented in the code. Method-by-method explanations in Arabic:
+
+- [Web app](docs/METHODS-web.md)
+- [Desktop app](docs/METHODS-desktop.md)
+
 ## Features
 
 - Three-step booking: pitch, then date, time, duration and equipment, then a ticket with a QR code. The total is

@@ -23,6 +23,7 @@ import com.sportsfacility.domain.Role;
 import com.sportsfacility.store.DataStore;
 import com.sportsfacility.store.EquipmentOffer;
 
+/** Booking rules: validating, pricing, creating, listing and cancelling reservations. */
 @Service
 public class BookingService {
     public static final int DAYS_AHEAD = 30;
@@ -37,24 +38,54 @@ public class BookingService {
     private final DataStore store;
     private final Clock clock;
 
+    /**
+     * Creates the service.
+     *
+     * @param store the data store
+     * @param clock the application clock
+     */
     public BookingService(DataStore store, Clock clock) {
         this.store = store;
         this.clock = clock;
     }
 
+    /**
+     * Returns the current date of the application clock.
+     *
+     * @return today
+     */
     public LocalDate today() {
         return LocalDate.now(clock);
     }
 
+    /**
+     * Returns the current date and time of the application clock.
+     *
+     * @return now
+     */
     public LocalDateTime now() {
         return LocalDateTime.now(clock);
     }
 
+    /**
+     * Returns a pitch of the catalog.
+     *
+     * @param id facility ID
+     * @return the pitch
+     * @throws BookingException with {@code UNKNOWN_PITCH} if there is no such pitch
+     */
     public Pitch pitch(int id) {
         return store.catalog().pitch(id).orElseThrow(() -> new BookingException(BookingError.UNKNOWN_PITCH));
     }
 
-    /** Validates the shape of a request and prices it. Availability is checked only when booking. */
+    /**
+     * Validates the shape of a request (pitch, date, start, duration, not in the past, equipment) and prices it.
+     * Availability is checked only when booking.
+     *
+     * @param request the request
+     * @return the price at current rates
+     * @throws BookingException if a rule is broken
+     */
     public Quote quote(BookingRequest request) {
         Pitch pitch = pitch(request.pitchId());
         LocalDate today = today();
@@ -77,7 +108,16 @@ public class BookingService {
         return price(pitch, request.hours(), request.equipment());
     }
 
-    /** Prices a selection without looking at dates. */
+    /**
+     * Prices a selection without looking at dates. The duration is not validated here.
+     *
+     * @param pitch the pitch
+     * @param hours duration in hours
+     * @param selection requested quantity per equipment code; {@code null} and zero quantities are ignored
+     * @return the quote, with equipment in catalog order
+     * @throws BookingException with {@code INVALID_EQUIPMENT} for a code not offered for the sport, or {@code
+     *     INVALID_QUANTITY} for a quantity outside 0 to {@value #MAX_QUANTITY}
+     */
     public Quote price(Pitch pitch, int hours, Map<String, Integer> selection) {
         List<EquipmentOffer> offers = store.catalog().equipmentFor(pitch.getSport());
         for (Map.Entry<String, Integer> entry : selection.entrySet()) {
@@ -104,13 +144,23 @@ public class BookingService {
         return new Quote(pitch, hours, List.copyOf(rentals), pitchFee, total);
     }
 
-    /** Checks and inserts under one exclusive lock, so two requests can never take the same hour. */
+    /**
+     * Checks and inserts under one exclusive lock, so two requests can never take the same hour.
+     *
+     * @param customerId ID of the booking customer
+     * @param request what is asked for
+     * @return the saved reservation
+     * @throws BookingException if the request is invalid, the customer is unknown, the limit of upcoming bookings is
+     *     reached or the time is taken
+     * @throws com.sportsfacility.store.StoreException if the reservation cannot be saved
+     */
     public Reservation book(int customerId, BookingRequest request) {
         return store.write(tx -> {
             Quote quote = quote(request);
             Customer customer = tx.customer(customerId)
                     .orElseThrow(() -> new BookingException(BookingError.NOT_FOUND));
             LocalDateTime now = now();
+            // Only confirmed bookings that have not started yet count towards the limit.
             long upcoming = tx.reservations().stream()
                     .filter(r -> r.isConfirmed() && r.getReservationCustomer().equals(customer)
                             && r.getStart().isAfter(now))
@@ -118,6 +168,7 @@ public class BookingService {
             if (upcoming >= MAX_FUTURE_BOOKINGS) {
                 throw new BookingException(BookingError.LIMIT_REACHED);
             }
+            // Overlap check against confirmed bookings only; cancelled ones free their hours.
             if (tx.reservations().stream().anyMatch(r -> r.isConfirmed()
                     && r.overlaps(request.pitchId(), request.date(), request.startHour(), request.hours()))) {
                 throw new BookingException(BookingError.SLOT_TAKEN);
@@ -130,6 +181,13 @@ public class BookingService {
         });
     }
 
+    /**
+     * Describes every start hour of a day for one pitch.
+     *
+     * @param pitchId facility ID
+     * @param date the day
+     * @return one slot per hour from opening to the last start, marked past, taken or free
+     */
     public List<Slot> slots(int pitchId, LocalDate date) {
         LocalDateTime now = now();
         List<Reservation> taken = store.read(v -> v.reservations().stream()
@@ -145,12 +203,24 @@ public class BookingService {
         }).toList();
     }
 
-    /** The reservation if the viewer owns it or is an administrator. */
+    /**
+     * Returns the reservation if the viewer owns it or is an administrator.
+     *
+     * @param reservationId reservation ID
+     * @param viewerId ID of the viewing customer
+     * @return the reservation, or empty if it does not exist or may not be seen
+     */
     public Optional<Reservation> visibleTo(int reservationId, int viewerId) {
         return store.read(v -> v.customer(viewerId).flatMap(viewer -> v.reservation(reservationId)
                 .filter(r -> viewer.getRole() == Role.ADMIN || r.getReservationCustomer().equals(viewer))));
     }
 
+    /**
+     * Lists the reservations of one customer, earliest first.
+     *
+     * @param customerId customer ID
+     * @return the reservations, including cancelled ones
+     */
     public List<Reservation> forCustomer(int customerId) {
         return store.read(v -> v.reservations().stream()
                 .filter(r -> r.getReservationCustomer().getId() == customerId)
@@ -158,18 +228,40 @@ public class BookingService {
                 .toList());
     }
 
+    /**
+     * Lists all reservations, latest first.
+     *
+     * @return the reservations
+     */
     public List<Reservation> all() {
         return store.read(v -> v.reservations().stream()
                 .sorted(Comparator.comparing(Reservation::getStart).reversed())
                 .toList());
     }
 
+    /**
+     * Tells whether a reservation may be cancelled now.
+     *
+     * @param reservation the reservation
+     * @param admin whether the actor is an administrator
+     * @return {@code true} if it is confirmed and either the actor is an administrator or at least the notice period
+     *     remains before the start
+     */
     public boolean canCancel(Reservation reservation, boolean admin) {
         return reservation.isConfirmed()
                 && (admin || !now().isAfter(reservation.getStart().minus(CANCEL_NOTICE)));
     }
 
-    /** Owners may cancel up to two hours before the start; administrators may cancel any booking. */
+    /**
+     * Cancels a reservation. Owners may cancel up to two hours before the start; administrators may cancel any
+     * confirmed booking.
+     *
+     * @param reservationId reservation ID
+     * @param actorId ID of the customer who cancels
+     * @return the cancelled reservation
+     * @throws BookingException with {@code NOT_FOUND}, {@code ALREADY_CANCELLED} or {@code TOO_LATE}
+     * @throws com.sportsfacility.store.StoreException if the change cannot be saved
+     */
     public Reservation cancel(int reservationId, int actorId) {
         return store.write(tx -> {
             Customer actor = tx.customer(actorId).orElseThrow(() -> new BookingException(BookingError.NOT_FOUND));

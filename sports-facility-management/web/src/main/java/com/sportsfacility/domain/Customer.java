@@ -13,6 +13,19 @@ public class Customer {
     private final boolean demo;
     private final Instant createdAt;
 
+    /**
+     * Creates a customer.
+     *
+     * @param name display name
+     * @param id positive customer ID
+     * @param email e-mail address
+     * @param passwordHash hashed password
+     * @param role role of the account
+     * @param demo whether this is a demo account
+     * @param createdAt time of creation
+     * @throws NullPointerException if a reference argument is {@code null}
+     * @throws IllegalArgumentException if the ID is not positive
+     */
     public Customer(String name, int id, String email, String passwordHash, Role role, boolean demo,
             Instant createdAt) {
         this.name = Objects.requireNonNull(name, "name");
@@ -27,44 +40,95 @@ public class Customer {
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
     }
 
+    /**
+     * Returns the display name.
+     *
+     * @return the name
+     */
     public String getName() {
         return name;
     }
 
+    /**
+     * Returns the customer ID.
+     *
+     * @return the ID
+     */
     public int getId() {
         return id;
     }
 
+    /**
+     * Returns the e-mail address.
+     *
+     * @return the address
+     */
     public String getEmail() {
         return email;
     }
 
+    /**
+     * Returns the hashed password.
+     *
+     * @return the hash
+     */
     public String getPasswordHash() {
         return passwordHash;
     }
 
+    /**
+     * Returns the role.
+     *
+     * @return the role
+     */
     public Role getRole() {
         return role;
     }
 
+    /**
+     * Tells whether this is a demo account.
+     *
+     * @return {@code true} for demo accounts
+     */
     public boolean isDemo() {
         return demo;
     }
 
+    /**
+     * Returns when the account was created.
+     *
+     * @return the creation time
+     */
     public Instant getCreatedAt() {
         return createdAt;
     }
 
+    /**
+     * Compares customers by ID.
+     *
+     * @param other the object to compare with
+     * @return {@code true} if the other object is a customer with the same ID
+     */
     @Override
     public boolean equals(Object other) {
         return this == other || (other instanceof Customer c && c.id == id);
     }
 
+    /**
+     * Returns a hash code based on the ID.
+     *
+     * @return the hash code
+     */
     @Override
     public int hashCode() {
         return Integer.hashCode(id);
     }
 
+    /**
+     * Returns a short description that contains only the ID, no personal data.
+     *
+     * @return the text {@code Customer <id>}
+     */
     @Override
     public String toString() {
         return "Customer " + id;
