@@ -54,10 +54,11 @@ public class AuthController {
      *
      * @param form the submitted form
      * @param errors validation results
+     * @param model the page model
      * @return a redirect to the sign-in page on success, otherwise the form with errors
      */
     @PostMapping("/register")
-    String register(@Valid @ModelAttribute("form") RegisterForm form, BindingResult errors) {
+    String register(@Valid @ModelAttribute("form") RegisterForm form, BindingResult errors, Model model) {
         if (!PasswordPolicy.longEnough(form.getPassword())) {
             errors.rejectValue("password", "error.password.short");
         } else if (!PasswordPolicy.shortEnough(form.getPassword())) {
@@ -71,6 +72,7 @@ public class AuthController {
                 errors.rejectValue("email", "error.email.taken");
             }
         }
+        model.addAttribute("back", "/register");
         return "register";
     }
 }

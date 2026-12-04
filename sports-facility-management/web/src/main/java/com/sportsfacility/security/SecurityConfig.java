@@ -81,9 +81,7 @@ public class SecurityConfig {
                         // A successful sign-in gives back its throttle attempt, then returns to the originally
                         // requested page.
                         .successHandler((request, response, authentication) -> {
-                            throttle.succeeded(
-                                    AccountService.normalizeEmail(request.getParameter("email")),
-                                    request.getRemoteAddr());
+                            throttle.succeeded(request.getParameter("email"), request.getRemoteAddr());
                             success.onAuthenticationSuccess(request, response, authentication);
                         })
                         .failureUrl("/login?error"))

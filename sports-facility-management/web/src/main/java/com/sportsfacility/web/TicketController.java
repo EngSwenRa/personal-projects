@@ -160,6 +160,8 @@ public class TicketController {
             }
             response.setStatus(e.error().status());
             model.addAttribute("error", e.error());
+            // The address of this request accepts POST only, so the page switches return to the ticket.
+            model.addAttribute("back", "/tickets/" + id);
             return show(id, user, model);
         }
     }

@@ -1,6 +1,7 @@
 package com.sportsfacility.domain;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 
 /** A registered account. Two customers are the same if they have the same ID. */
@@ -101,6 +102,25 @@ public class Customer {
      */
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /**
+     * Returns the form in which e-mail addresses are compared: two spellings name the same account exactly if their
+     * keys are equal. The address is trimmed and converted to lower case, and then every character is folded through
+     * upper case, so that letters sharing a capital, such as U+0131 and {@code i} or U+017F and {@code s}, count as
+     * the same. Account lookup and sign-in throttling both use this key. It is only for comparing, not for storing.
+     *
+     * @param email the address, may be {@code null}
+     * @return the comparison key, empty for {@code null}
+     */
+    public static String emailKey(String email) {
+        if (email == null) {
+            return "";
+        }
+        StringBuilder key = new StringBuilder(email.length());
+        email.trim().toLowerCase(Locale.ROOT).codePoints()
+                .forEach(c -> key.appendCodePoint(Character.toLowerCase(Character.toUpperCase(c))));
+        return key.toString();
     }
 
     /**

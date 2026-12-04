@@ -1,5 +1,15 @@
 // File: ReservationSystem.java
 import java.io.*;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 
 /**
  * Holds the customers and reservations and implements the operations on them:
@@ -284,15 +294,141 @@ public class ReservationSystem {
 
     /**
      * Saves the customers and the reservations to two files, overwriting them. Each file holds
-     * the number of objects followed by the serialized objects. The customers file is written first.
+     * the number of objects followed by the serialized objects. Both files are first written
+     * completely to temporary files in their folders and only then moved into place, so a failed
+     * write changes neither file. If the second move fails, the previous customers file is put back.
+     * The two moves are not one step: if the program or the machine stops between them, the
+     * customers file is new and the reservations file is old.
      *
      * @param customersFile    path of the customers file
      * @param reservationsFile path of the reservations file
-     * @throws IOException if a file cannot be written
+     * @throws IOException if a file cannot be written or replaced
      */
     public void saveToFile(String customersFile, String reservationsFile) throws IOException {
-        writeList(customers, customersFile);
-        writeList(reservations, reservationsFile);
+        Path customersTarget = resolveTarget(customersFile);
+        Path reservationsTarget = resolveTarget(reservationsFile);
+        Path newCustomers = temporaryPath(customersTarget);
+        Path newReservations = temporaryPath(reservationsTarget);
+        Path oldCustomers = temporaryPath(customersTarget);
+        boolean keepOldCustomers = false;
+        try {
+            writeList(customers, newCustomers, customersTarget);
+            writeList(reservations, newReservations, reservationsTarget);
+            boolean hadCustomers = Files.exists(customersTarget);
+            if (hadCustomers) {
+                Files.copy(customersTarget, oldCustomers, StandardCopyOption.COPY_ATTRIBUTES);
+            }
+            moveFile(newCustomers, customersTarget);
+            try {
+                moveFile(newReservations, reservationsTarget);
+            } catch (IOException e) {
+                try {
+                    if (hadCustomers) {
+                        moveFile(oldCustomers, customersTarget);
+                    } else {
+                        Files.delete(customersTarget);
+                    }
+                } catch (IOException restoreFailure) {
+                    keepOldCustomers = true;
+                    IOException failure = new IOException("Saving failed and " + customersTarget
+                            + " could not be restored"
+                            + (hadCustomers ? "; its previous contents are in " + oldCustomers : ""), e);
+                    failure.addSuppressed(restoreFailure);
+                    throw failure;
+                }
+                throw e;
+            }
+        } finally {
+            deleteIfPossible(newCustomers);
+            deleteIfPossible(newReservations);
+            if (!keepOldCustomers) {
+                deleteIfPossible(oldCustomers);
+            }
+        }
+    }
+
+    /**
+     * Copies a file to a new file next to it, named after the original and the current time.
+     * An existing file is never overwritten.
+     *
+     * @param filename path of the file to copy
+     * @return the path of the copy
+     * @throws IOException if the file cannot be copied
+     */
+    static Path backupFile(String filename) throws IOException {
+        Path original = Path.of(filename).toAbsolutePath();
+        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String base = original.getFileName() + ".backup-" + stamp;
+        for (int number = 1; ; number++) {
+            Path copy = original.resolveSibling(base + (number == 1 ? "" : "-" + number) + ".dat");
+            try {
+                return Files.copy(original, copy);
+            } catch (FileAlreadyExistsException e) {
+                // taken by an earlier backup of the same second: try the next number
+            }
+        }
+    }
+
+    /**
+     * Moves a file over another one, in a single step where the file system supports it.
+     * Tests override this method to simulate a failure.
+     *
+     * @param source the file to move
+     * @param target the file to replace
+     * @throws IOException if the file cannot be moved
+     */
+    void moveFile(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * Finds the file that saving to a path would replace, and refuses one that must not be replaced.
+     * A link is followed, so the file it points to is replaced and the link stays.
+     *
+     * @param filename path of a data file
+     * @return the absolute path of the file to replace
+     * @throws IOException if the path is a folder or a file without write permission
+     */
+    private static Path resolveTarget(String filename) throws IOException {
+        Path path = Path.of(filename).toAbsolutePath();
+        if (!Files.exists(path)) {
+            return path;
+        }
+        if (Files.isDirectory(path)) {
+            throw new IOException(filename + " is a folder");
+        }
+        if (!Files.isWritable(path)) {
+            throw new AccessDeniedException(filename);
+        }
+        return path.toRealPath();
+    }
+
+    /**
+     * Chooses an unused name for a temporary file next to a data file. Nothing is created.
+     *
+     * @param target the data file
+     * @return the temporary path
+     */
+    private static Path temporaryPath(Path target) {
+        return target.resolveSibling(target.getFileName() + "." + UUID.randomUUID() + ".tmp");
+    }
+
+    /**
+     * Deletes a temporary file if it exists. A failure is ignored: a leftover temporary file is
+     * harmless, and it must not hide the result of the save.
+     *
+     * @param file the file to delete
+     */
+    private static void deleteIfPossible(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            // nothing useful can be done
+        }
     }
 
     /**
@@ -313,15 +449,19 @@ public class ReservationSystem {
     }
 
     /**
-     * Writes a list to a file as an element count followed by each element, using Java serialization.
+     * Writes a list to a new file as an element count followed by each element, using Java serialization,
+     * and forces it to the disk. The file gets the permissions of the file it is going to replace.
      *
      * @param <T>      the element type
      * @param list     the list to write; its elements must be serializable
-     * @param filename path of the file, overwritten if it exists
+     * @param file     path of the new file
+     * @param replaced the data file that the new file is going to replace; it may not exist yet
      * @throws IOException if writing fails
      */
-    private static <T> void writeList(LinkedList<T> list, String filename) throws IOException {
-        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(filename))) {
+    private static <T> void writeList(LinkedList<T> list, Path file, Path replaced) throws IOException {
+        Files.createFile(file);
+        try (FileOutputStream bytes = new FileOutputStream(file.toFile());
+             ObjectOutputStream out = new ObjectOutputStream(bytes)) {
             // The count comes first so that reading knows how many objects follow
             out.writeInt(list.size());
             Node<T> current = list.getHead();
@@ -329,6 +469,11 @@ public class ReservationSystem {
                 out.writeObject(current.data);
                 current = current.next;
             }
+            out.flush();
+            bytes.getFD().sync();
+        }
+        if (Files.exists(replaced) && Files.getFileAttributeView(replaced, PosixFileAttributeView.class) != null) {
+            Files.setPosixFilePermissions(file, Files.getPosixFilePermissions(replaced));
         }
     }
 

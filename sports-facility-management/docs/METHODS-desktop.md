@@ -51,8 +51,9 @@
 | `private void removeReservation()` | تحذف الحجز بالرقم المكتوب. | تعرض النتيجة أو الخطأ في سطر الحالة. |
 | `private void viewReservations()` | تعرض حجوزات العميل في نافذة النتائج. | تعرض الأخطاء في سطر الحالة. |
 | `private void calculateEquipmentFee()` | تحسب رسوم المعدات وتعرضها دون تخزينها، وترفض الناتج غير المنتهي. | تعرض الأخطاء في سطر الحالة. |
-| `void saveData()` | تحفظ البيانات في الملفين وتعرض رسالة نجاح أو فشل. | تعالج `IOException` داخليًا. |
-| `void loadData()` | تستبدل البيانات الحالية بمحتوى الملفين، وتبقيها كما هي عند الفشل. | تعالج `IOException` و`ClassNotFoundException` داخليًا. |
+| `void saveData()` | تحفظ البيانات في الملفين وتعرض رسالة نجاح أو فشل. بعد فشل التحميل لا تستبدل الملفات الموجودة إلا بعد التأكيد، وتنسخها احتياطيًا أولًا. | تعالج `IOException` داخليًا. لا تحفظ شيئًا إذا رُفض التأكيد أو تعذر النسخ الاحتياطي. |
+| `void loadData()` | تستبدل البيانات الحالية بمحتوى الملفين، وتبقيها كما هي عند الفشل. وعند الفشل مع وجود أحد الملفين تحذّر، ويصبح الحفظ فوقهما محتاجًا إلى تأكيد حتى ينجح تحميل أو حفظ مؤكَّد. | تعالج `IOException` و`ClassNotFoundException` و`RuntimeException` داخليًا. |
+| `private boolean savedFileExists()` | تفحص وجود بيانات محفوظة قد يتلفها الحفظ. | ترجع `true` إذا وُجد أحد الملفين على الأقل. |
 | `void loadOnStartup()` | تحمّل البيانات عند التشغيل إذا وُجد أحد الملفين على الأقل. | لا شيء. |
 | `private static String readText(JTextField field, String what)` | تقرأ نصًا مطلوبًا. | `field`: الحقل، `what`: اسم المدخل في رسالة الخطأ. ترجع النص دون الفراغات الطرفية. ترمي `IllegalArgumentException` إذا كان فارغًا. |
 | `private static int readPositiveInt(JTextField field, String what)` | تقرأ عددًا صحيحًا موجبًا. | `field` و`what` كما سبق. ترجع العدد. ترمي `IllegalArgumentException` إذا كان فارغًا أو غير صحيح أو خارج مدى `int` أو غير موجب. |
@@ -61,6 +62,7 @@
 | `private void showSuccess(JLabel status, String message)` | تعرض رسالة نجاح باللون الأخضر. | `status`: سطر الحالة، `message`: الرسالة. |
 | `private void showError(JLabel status, String message)` | تعرض رسالة خطأ باللون الأحمر. | `status`: سطر الحالة، `message`: الرسالة. |
 | `protected void showMessage(String message, String title, int type)` | تعرض نافذة منبثقة؛ تعيد الاختبارات تعريفها. | `message`: الرسالة، `title`: العنوان، `type`: نوع الرسالة من `JOptionPane`. |
+| `protected boolean confirmOverwrite(String message)` | تسأل هل تُستبدل الملفات المحفوظة، والإلغاء هو الخيار الافتراضي؛ تعيد الاختبارات تعريفها. | `message`: السؤال. ترجع `true` فقط إذا اختير الاستبدال. |
 | `protected void showResult(String title, String text)` | تفتح نافذة ثانية للنتيجة؛ تعيد الاختبارات تعريفها. | `title`: العنوان، `text`: النص. |
 
 ## `ResultFrame`
@@ -93,9 +95,14 @@
 | `public String displayAll()` | تجمع نص العملاء ثم نص الحجوزات. | ترجع النص المجمّع. |
 | `public int getCustomerCount()` | تعيد عدد العملاء. | ترجع العدد. |
 | `public int getReservationCount()` | تعيد عدد الحجوزات. | ترجع العدد. |
-| `public void saveToFile(String customersFile, String reservationsFile) throws IOException` | تحفظ العملاء ثم الحجوزات في ملفين مع الكتابة فوقهما. | `customersFile` و`reservationsFile`: المساران. ترمي `IOException` عند فشل الكتابة. |
+| `public void saveToFile(String customersFile, String reservationsFile) throws IOException` | تكتب الملفين أولًا في ملفين مؤقتين ثم تنقلهما إلى موضعهما، فلا يتغير شيء إذا فشلت الكتابة، ويُعاد ملف العملاء السابق إذا فشل النقل الثاني. النقلان ليسا خطوة واحدة، فتوقف الجهاز بينهما قد يترك ملفين غير متطابقين. | `customersFile` و`reservationsFile`: المساران. ترمي `IOException` عند فشل الكتابة أو الاستبدال. |
+| `static Path backupFile(String filename) throws IOException` | تنسخ الملف إلى ملف جديد بجانبه يحمل التاريخ والوقت، دون الكتابة فوق ملف موجود. | `filename`: المسار. ترجع مسار النسخة. ترمي `IOException`. |
+| `void moveFile(Path source, Path target) throws IOException` | تنقل ملفًا فوق آخر في خطوة واحدة إن دعم نظام الملفات ذلك؛ تعيد الاختبارات تعريفها لمحاكاة الفشل. | `source`: الملف المنقول، `target`: الملف المستبدَل. ترمي `IOException`. |
+| `private static Path resolveTarget(String filename) throws IOException` | تحدد الملف الذي سيستبدله الحفظ، وتتبع الروابط الرمزية. | `filename`: المسار. ترجع المسار المطلق. ترمي `IOException` إذا كان مجلدًا أو ملفًا دون صلاحية كتابة. |
+| `private static Path temporaryPath(Path target)` | تختار اسمًا غير مستخدم لملف مؤقت بجانب ملف البيانات دون إنشائه. | `target`: ملف البيانات. ترجع المسار المؤقت. |
+| `private static void deleteIfPossible(Path file)` | تحذف ملفًا مؤقتًا إن وُجد وتتجاهل الفشل. | `file`: الملف. |
 | `public void loadFromFile(String customersFile, String reservationsFile) throws IOException, ClassNotFoundException` | تحمّل الملفين، ولا تستبدل القائمتين إلا إذا نجح تحميلهما معًا. | `customersFile` و`reservationsFile`: المساران. ترمي `IOException` عند فشل القراءة أو فساد البيانات، و`ClassNotFoundException` إذا لم يوجد صنف. |
-| `private static <T> void writeList(LinkedList<T> list, String filename) throws IOException` | تكتب عدد العناصر ثم كل عنصر بالتسلسل (serialization). | `list`: القائمة، `filename`: المسار. ترمي `IOException`. |
+| `private static <T> void writeList(LinkedList<T> list, Path file, Path replaced) throws IOException` | تنشئ ملفًا جديدًا وتكتب فيه عدد العناصر ثم كل عنصر بالتسلسل (serialization)، وتثبّته على القرص، وتعطيه صلاحيات الملف الذي سيستبدله. | `list`: القائمة، `file`: الملف الجديد، `replaced`: ملف البيانات المستبدَل وقد لا يكون موجودًا. ترمي `IOException`. |
 | `private static <T> LinkedList<T> readList(String filename, Class<T> type) throws IOException, ClassNotFoundException` | تقرأ قائمة كتبتها `writeList` وتتحقق من نوع كل عنصر. | `filename`: المسار، `type`: الصنف المتوقع. ترجع القائمة. ترمي `IOException` عند فشل القراءة أو عدد سالب أو نوع خاطئ، و`ClassNotFoundException`. |
 
 ## `LinkedList<T>`

@@ -13,6 +13,8 @@ public class GuiTest {
     static String lastMessage, lastResultTitle, lastResultText;
     static int lastMessageType;
     static int messageCount;
+    static int confirmCount;
+    static boolean confirmAnswer = true;
 
     static class TestFrame extends MainFrame {
         private static final long serialVersionUID = 1L;
@@ -28,6 +30,18 @@ public class GuiTest {
             messageCount++;
         }
 
+        /**
+         * Counts the question and answers it without opening a dialog.
+         *
+         * @param message the question
+         * @return the prepared answer
+         */
+        @Override
+        protected boolean confirmOverwrite(String message) {
+            confirmCount++;
+            return confirmAnswer;
+        }
+
         @Override
         protected void showResult(String title, String text) {
             lastResultTitle = title;
@@ -38,6 +52,12 @@ public class GuiTest {
     static TestFrame frame;
     static final File SHOTS = new File("build/screenshots");
 
+    /**
+     * Drives the window through all tests and exits with an error code if any check fails.
+     *
+     * @param args not used
+     * @throws Exception if a test cannot be run
+     */
     public static void main(String[] args) throws Exception {
         SHOTS.mkdirs();
         Path dir = Files.createTempDirectory("sfms-gui");
@@ -57,6 +77,7 @@ public class GuiTest {
         testReservations();
         testViewAndEquipment();
         testSaveLoad(cf, rf);
+        testSaveAfterFailedLoad();
         testRemove();
         testResultFrame();
 
@@ -216,6 +237,76 @@ public class GuiTest {
         click(frame.saveNav);
         Check.equal(JOptionPane.ERROR_MESSAGE, lastMessageType, "save failure is an error");
         Files.delete(Path.of(rf));
+    }
+
+    /**
+     * Checks both ways a startup load fails: a damaged file and a missing file of the pair.
+     *
+     * @throws Exception if a test cannot be run
+     */
+    static void testSaveAfterFailedLoad() throws Exception {
+        checkProtected("corrupt reservations file", true);
+        checkProtected("only the customers file", false);
+    }
+
+    /**
+     * Checks that after a failed startup load the saved files are only replaced after confirmation
+     * and with backup copies.
+     *
+     * @param name    name of the case in failure messages
+     * @param corrupt {@code true} to damage the reservations file, {@code false} to delete it
+     * @throws Exception if a test cannot be run
+     */
+    static void checkProtected(String name, boolean corrupt) throws Exception {
+        Path dir = Files.createTempDirectory("sfms-protect");
+        Path c = dir.resolve("customers.dat");
+        Path r = dir.resolve("reservations.dat");
+        ReservationSystem saved = new ReservationSystem();
+        saved.addCustomer(new Customer("Kept", 1, "kept@x"));
+        saved.saveToFile(c.toString(), r.toString());
+        if (corrupt) {
+            Files.writeString(r, "broken");
+        } else {
+            Files.delete(r);
+        }
+        byte[] before = Files.readAllBytes(c);
+
+        TestFrame[] window = new TestFrame[1];
+        run(() -> {
+            window[0] = new TestFrame(c.toString(), r.toString());
+            window[0].loadOnStartup();
+        });
+        Check.that(lastMessageType == JOptionPane.ERROR_MESSAGE && lastMessage.contains("WARNING"),
+                name + ": warning at startup");
+
+        confirmCount = 0;
+        confirmAnswer = false;
+        run(() -> window[0].saveData());
+        Check.equal(1, confirmCount, name + ": confirmation asked");
+        Check.that(lastMessage.startsWith("Save cancelled"), name + ": cancelled");
+        Check.that(java.util.Arrays.equals(before, Files.readAllBytes(c)), name + ": customers unchanged");
+        Check.equal(corrupt ? 2 : 1, dir.toFile().list().length, name + ": no new files");
+
+        confirmAnswer = true;
+        run(() -> window[0].saveData());
+        Check.equal(2, confirmCount, name + ": asked again");
+        Check.that(lastMessage.startsWith("Data saved successfully!"), name + ": saved");
+        File[] backups = dir.toFile().listFiles((folder, file) -> file.contains(".backup-"));
+        Check.equal(corrupt ? 2 : 1, backups.length, name + ": backups made");
+        for (File backup : backups) {
+            if (backup.getName().startsWith("customers")) {
+                Check.that(java.util.Arrays.equals(before, Files.readAllBytes(backup.toPath())),
+                        name + ": backup holds the old data");
+            }
+        }
+
+        run(() -> window[0].saveData());
+        Check.equal(2, confirmCount, name + ": no question after a successful save");
+        run(() -> window[0].dispose());
+        for (File f : dir.toFile().listFiles()) {
+            f.delete();
+        }
+        Files.delete(dir);
     }
 
     static void testRemove() throws Exception {

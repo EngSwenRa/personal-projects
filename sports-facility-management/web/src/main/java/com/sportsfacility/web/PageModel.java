@@ -32,7 +32,9 @@ class PageModel implements HandlerInterceptor {
 
     /**
      * Adds language, direction, theme, formatting helper, demo information, signed-in user and return address to the
-     * model of every rendered view. Redirects and responses without a view are left alone.
+     * model of every rendered view. Redirects and responses without a view are left alone. The return address of a
+     * {@code GET} page is its own address. Other requests may not be fetched again, so a controller that renders a
+     * view for one names the page to return to in the {@code back} attribute; without it the address is {@code /}.
      *
      * @param request the request
      * @param response the response
@@ -58,14 +60,14 @@ class PageModel implements HandlerInterceptor {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         view.addObject("me", authentication != null && authentication.getPrincipal() instanceof AppUser user
                 ? user : null);
-        // Where the language and theme switches return to: this page, if it can be fetched again.
-        String back = "/";
-        if ("GET".equals(request.getMethod()) && request.getDispatcherType() == jakarta.servlet.DispatcherType.REQUEST) {
+        // Where the language and theme switches return to: always a page that answers to GET.
+        if (request.getDispatcherType() != jakarta.servlet.DispatcherType.REQUEST) {
+            view.addObject("back", "/");
+        } else if ("GET".equals(request.getMethod())) {
             String query = request.getQueryString();
-            back = request.getRequestURI() + (query == null ? "" : "?" + query);
-        } else if (request.getDispatcherType() == jakarta.servlet.DispatcherType.REQUEST) {
-            back = request.getRequestURI();
+            view.addObject("back", request.getRequestURI() + (query == null ? "" : "?" + query));
+        } else if (!view.getModel().containsKey("back")) {
+            view.addObject("back", "/");
         }
-        view.addObject("back", back);
     }
 }

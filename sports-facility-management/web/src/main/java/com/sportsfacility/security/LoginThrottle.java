@@ -8,6 +8,8 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
+import com.sportsfacility.domain.Customer;
+
 /**
  * Limits failed logins: 5 per address and client, 30 per client, in 15 minutes. An attempt is counted before the
  * password is checked, so parallel requests cannot slip past the limit. Kept in memory only.
@@ -41,9 +43,10 @@ public class LoginThrottle {
     }
 
     /**
-     * Registers a login attempt if both limits still allow one. A refused attempt is not counted.
+     * Registers a login attempt if both limits still allow one. A refused attempt is not counted. Spellings of an
+     * address that name the same account share one counter.
      *
-     * @param email the normalized e-mail address being tried
+     * @param email the e-mail address being tried, as typed, may be {@code null}
      * @param client the address of the client
      * @return {@code true} if the attempt may proceed
      */
@@ -57,7 +60,7 @@ public class LoginThrottle {
             }
         }
         // One counter per client and address pair, and one per client across all addresses.
-        String account = "a:" + client + "|" + email;
+        String account = accountKey(email, client);
         String host = "c:" + client;
         if (count(account, now) >= PER_ACCOUNT || count(host, now) >= PER_CLIENT) {
             return false;
@@ -71,17 +74,29 @@ public class LoginThrottle {
      * Undoes the counting for a successful login: forgets the counter of this address and client, and takes one
      * attempt off the client counter.
      *
-     * @param email the normalized e-mail address that signed in
+     * @param email the e-mail address that signed in, as typed, may be {@code null}
      * @param client the address of the client
      */
     public synchronized void succeeded(String email, String client) {
-        buckets.remove("a:" + client + "|" + email);
+        buckets.remove(accountKey(email, client));
         buckets.computeIfPresent("c:" + client, (k, b) -> new Bucket(Math.max(0, b.count() - 1), b.since()));
     }
 
     /** Forgets all counted attempts. */
     public synchronized void reset() {
         buckets.clear();
+    }
+
+    /**
+     * Builds the key of the counter of one address and client, using the same comparison form of the address as the
+     * account lookup.
+     *
+     * @param email the address as typed, may be {@code null}
+     * @param client the address of the client
+     * @return the bucket key
+     */
+    private static String accountKey(String email, String client) {
+        return "a:" + client + "|" + Customer.emailKey(email);
     }
 
     /**

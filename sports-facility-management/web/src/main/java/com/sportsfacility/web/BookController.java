@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.sportsfacility.domain.Pitch;
 import com.sportsfacility.domain.Reservation;
@@ -83,7 +84,7 @@ public class BookController {
 
     /**
      * {@code POST /book/{pitchId}}: confirms a booking, or only redraws the page when {@code action} is {@code
-     * preview}.
+     * preview}. A redrawn page returns to the same selection after a language or theme switch.
      *
      * @param pitchId facility ID
      * @param params the form fields
@@ -98,7 +99,7 @@ public class BookController {
             @AuthenticationPrincipal AppUser user, Model model, HttpServletResponse response) {
         Pitch pitch = pitch(pitchId);
         if ("preview".equals(params.get("action"))) {
-            page(pitch, params, model, null);
+            model.addAttribute("back", page(pitch, params, model, null));
             return "book";
         }
         try {
@@ -106,7 +107,7 @@ public class BookController {
             return "redirect:/tickets/" + reservation.getReservationId() + "?booked";
         } catch (BookingException e) {
             response.setStatus(e.error().status());
-            page(pitch, params, model, e.error());
+            model.addAttribute("back", page(pitch, params, model, e.error()));
             return "book";
         }
     }
@@ -238,14 +239,44 @@ public class BookController {
     }
 
     /**
+     * A day of the date strip on the booking page.
+     *
+     * @param date the day
+     * @param url address of the booking page for that day with the current selection
+     */
+    public record Day(LocalDate date, String url) {
+    }
+
+    /**
+     * Builds the address of the booking page for a selection. Only values that were already validated are passed in.
+     *
+     * @param pitchId facility ID
+     * @param date the day
+     * @param start start hour, left out if negative
+     * @param hours duration
+     * @param options equipment choices
+     * @return the encoded path and query, without the context path
+     */
+    private static String address(int pitchId, LocalDate date, int start, int hours, List<Option> options) {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/book/{pitchId}").queryParam("date", date);
+        if (start >= 0) {
+            builder.queryParam("start", start);
+        }
+        builder.queryParam("hours", hours);
+        options.forEach(o -> builder.queryParam(EQUIPMENT_PREFIX + o.code(), o.quantity()));
+        return builder.buildAndExpand(pitchId).encode().toUriString();
+    }
+
+    /**
      * Fills the model of the booking page, replacing invalid selections with usable ones.
      *
      * @param pitch the pitch
      * @param params the current selection
      * @param model the page model
      * @param error error to show, or {@code null}
+     * @return the address that shows the page with the same selection
      */
-    private void page(Pitch pitch, Map<String, String> params, Model model, BookingError error) {
+    private String page(Pitch pitch, Map<String, String> params, Model model, BookingError error) {
         LocalDate today = bookings.today();
         BookingRequest request = request(pitch.getFacilityID(), params);
         LocalDate date = request.date();
@@ -272,7 +303,9 @@ public class BookController {
         options.forEach(o -> selected.put(o.code(), o.quantity()));
         model.addAttribute("pitch", pitch);
         model.addAttribute("today", today);
-        model.addAttribute("dates", today.datesUntil(today.plusDays(BookingService.DAYS_AHEAD + 1)).toList());
+        model.addAttribute("days", today.datesUntil(today.plusDays(BookingService.DAYS_AHEAD + 1))
+                .map(d -> new Day(d, address(pitch.getFacilityID(), d, start, hours, options)))
+                .toList());
         model.addAttribute("date", date);
         model.addAttribute("slots", slots);
         model.addAttribute("start", start);
@@ -280,5 +313,6 @@ public class BookController {
         model.addAttribute("options", options);
         model.addAttribute("total", bookings.price(pitch, hours, selected).total());
         model.addAttribute("error", error);
+        return address(pitch.getFacilityID(), date, start, hours, options);
     }
 }

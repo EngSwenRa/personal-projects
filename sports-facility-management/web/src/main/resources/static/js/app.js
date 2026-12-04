@@ -41,6 +41,25 @@
     const warning = document.getElementById('warning');
     let latest = 0;
     /**
+     * Copies the current start time, duration and equipment into the day links, so that changing the day keeps
+     * them. Without scripts the links keep the selection the server rendered.
+     */
+    const carrySelection = () => {
+      const fields = new FormData(booking);
+      document.querySelectorAll('#dates a').forEach((link) => {
+        const target = new URL(link.href);
+        fields.forEach((value, name) => {
+          if (name === 'start' || name === 'hours' || name.startsWith('eq_')) {
+            target.searchParams.set(name, value);
+          }
+        });
+        link.href = target.pathname + target.search;
+      });
+    };
+    booking.addEventListener('change', carrySelection);
+    // A browser may restore the choices of a page it returns to without reporting a change.
+    window.addEventListener('pageshow', carrySelection);
+    /**
      * Asks the server for the price of the current selection and shows the total and any warning.
      * Redirected, failed and outdated answers are ignored.
      *

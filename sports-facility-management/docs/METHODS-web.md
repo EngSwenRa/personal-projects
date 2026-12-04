@@ -87,6 +87,7 @@
 | `boolean equals(Object other)` | تقارن بالرقم. | `other`: الكائن المقارن. تُرجع قيمة منطقية. |
 | `int hashCode()` | رمز تجزئة من الرقم. | تُرجع عددًا. |
 | `String toString()` | وصف قصير دون بيانات شخصية. | تُرجع `Customer <id>`. |
+| `static String emailKey(String email)` | مفتاح مقارنة عناوين البريد: يقص الفراغات ويحوّل إلى أحرف صغيرة ثم يوحّد الأحرف التي تشترك في الحرف الكبير (مثل U+0131 و`i`، وU+017F و`s`). للمقارنة فقط لا للتخزين. | تُرجع المفتاح، ونصًا فارغًا لقيمة `null`. |
 
 ### `DuplicateCustomerException`
 
@@ -257,9 +258,10 @@
 | الدالة | ماذا تفعل | المعاملات والإرجاع والاستثناءات |
 | --- | --- | --- |
 | `LoginThrottle(Clock clock)` | ينشئ مقيّدًا فارغًا. | `clock`: ساعة قياس النافذة. |
-| `synchronized boolean tryAcquire(String email, String client)` | تحسب المحاولة إذا سمح الحدّان. | `client`: عنوان العميل. تُرجع `false` عند المنع. |
-| `synchronized void succeeded(String email, String client)` | بعد نجاح الدخول تحذف عدّاد البريد وتنقص عدّاد العميل واحدًا. | البريد والعميل. |
+| `synchronized boolean tryAcquire(String email, String client)` | تحسب المحاولة إذا سمح الحدّان، وكل كتابات البريد التي تشير إلى الحساب نفسه تشترك في عدّاد واحد. | `email`: البريد كما كُتب، `client`: عنوان العميل. تُرجع `false` عند المنع. |
+| `synchronized void succeeded(String email, String client)` | بعد نجاح الدخول تحذف عدّاد البريد وتنقص عدّاد العميل واحدًا. | البريد كما كُتب والعميل. |
 | `synchronized void reset()` | تمسح كل العدّادات. | لا معاملات. |
+| `private static String accountKey(String email, String client)` | تبني مفتاح عدّاد البريد والعميل باستخدام `Customer.emailKey`. | تُرجع المفتاح. |
 | `private static boolean expired(Bucket bucket, Instant now)` | هل انتهت نافذة العدّاد. | تُرجع قيمة منطقية. |
 | `private int count(String key, Instant now)` | محاولات النافذة الحالية. | تُرجع 0 إن لم يوجد عدّاد أو انتهى. |
 | `private void increment(String key, Instant now)` | تزيد العدّاد، وتبدأ نافذة جديدة إذا كان صفرًا. | `key`: مفتاح العدّاد. |
@@ -539,7 +541,7 @@
 | `List<Customer> customers()` | كل العملاء. | تُرجع نسخة غير قابلة للتعديل. |
 | `List<Reservation> reservations()` | كل الحجوزات. | تُرجع نسخة غير قابلة للتعديل. |
 | `Optional<Customer> customer(int id)` | عميل بالرقم. | تُرجع العميل أو فراغًا. |
-| `Optional<Customer> customerByEmail(String email)` | عميل بالبريد دون حساسية لحالة الأحرف. | تُرجع العميل أو فراغًا. |
+| `Optional<Customer> customerByEmail(String email)` | عميل بالبريد، والمقارنة بمفتاح `Customer.emailKey` دون حساسية لحالة الأحرف. | تُرجع العميل أو فراغًا. |
 | `Optional<Reservation> reservation(int id)` | حجز بالرقم. | تُرجع الحجز أو فراغًا. |
 
 ### `DataStore.Transaction`
@@ -613,25 +615,26 @@
 | `AuthController(AccountService accounts)` | مُنشئ المتحكّم. | خدمة الحسابات. |
 | `String login(Model model)` | `GET /login`: نموذج الدخول. | تُرجع اسم الصفحة. |
 | `String registerPage(RegisterForm form)` | `GET /register`: نموذج التسجيل. | `form`: النموذج. |
-| `String register(RegisterForm form, BindingResult errors)` | `POST /register`: التحقق وإنشاء الحساب. | تُرجع إعادة توجيه أو النموذج بأخطائه. |
+| `String register(RegisterForm form, BindingResult errors, Model model)` | `POST /register`: التحقق وإنشاء الحساب، وعند الرفض تعود مبدّلات اللغة والمظهر إلى `/register`. | تُرجع إعادة توجيه أو النموذج بأخطائه. |
 
 ### `BookController`
 
-صفحات الحجز. السجلّان `QuoteAnswer` و`Option` يحملان جواب التسعير وخيار المعدة.
+صفحات الحجز. السجلات `QuoteAnswer` و`Option` و`Day` تحمل جواب التسعير وخيار المعدة ويومًا من شريط الأيام مع رابطه.
 
 | الدالة | ماذا تفعل | المعاملات والإرجاع والاستثناءات |
 | --- | --- | --- |
 | `BookController(BookingService bookings, DataStore store, Labels labels)` | مُنشئ المتحكّم. | الخدمة والمخزن والترجمة. |
 | `String pitches(Model model)` | `GET /book`: قائمة الملاعب. | تُرجع اسم الصفحة. |
 | `String choose(int pitchId, Map<String, String> params, Model model)` | `GET /book/{pitchId}`: اختيار الوقت والمعدات. | ترمي 404 لملعب مجهول. |
-| `String book(int pitchId, Map<String, String> params, AppUser user, Model model, HttpServletResponse response)` | `POST /book/{pitchId}`: تأكيد الحجز أو معاينته. | تُرجع إعادة توجيه أو الصفحة بالخطأ. ترمي 404 لملعب مجهول. |
+| `String book(int pitchId, Map<String, String> params, AppUser user, Model model, HttpServletResponse response)` | `POST /book/{pitchId}`: تأكيد الحجز أو معاينته، والصفحة المعاد عرضها تعود بالاختيار نفسه بعد تبديل اللغة أو المظهر. | تُرجع إعادة توجيه أو الصفحة بالخطأ. ترمي 404 لملعب مجهول. |
 | `QuoteAnswer quote(int pitchId, Map<String, String> params, Locale locale)` | `GET /book/{pitchId}/quote`: السعر والتحذير بصيغة JSON. | ترمي 404 لملعب مجهول. |
 | `private Pitch pitch(int id)` | ملعب أو 404. | ترمي `ResponseStatusException`. |
 | `private static int clampHours(int hours)` | تحصر المدة بين 1 و4. | تُرجع العدد. |
 | `private BookingRequest request(int pitchId, Map<String, String> params)` | تقرأ النموذج بتساهل. | تُرجع الطلب. |
 | `private static int number(String text, int fallback)` | تقرأ عددًا. | تُرجع `fallback` عند الفشل. |
 | `private static LocalDate date(String text)` | تقرأ تاريخًا. | تُرجع `null` عند الفشل. |
-| `private void page(Pitch pitch, Map<String, String> params, Model model, BookingError error)` | تملأ بيانات صفحة الحجز. | `error` يقبل `null`. |
+| `private static String address(int pitchId, LocalDate date, int start, int hours, List<Option> options)` | تبني عنوان صفحة الحجز لاختيار متحقَّق منه، وتُسقط البداية السالبة. | تُرجع المسار والاستعلام مرمّزين. |
+| `private String page(Pitch pitch, Map<String, String> params, Model model, BookingError error)` | تملأ بيانات صفحة الحجز، ومنها روابط الأيام التي تحمل الاختيار. | `error` يقبل `null`. تُرجع عنوان الصفحة بالاختيار نفسه. |
 
 ### `CookieLanguageResolver`
 
@@ -676,7 +679,7 @@
 | الدالة | ماذا تفعل | المعاملات والإرجاع والاستثناءات |
 | --- | --- | --- |
 | `PageModel(Labels labels, AppProperties properties)` | ينشئ المعترض. | الترجمة والإعدادات. |
-| `void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler, ModelAndView view)` | تضيف اللغة والاتجاه والمظهر والمستخدم ورابط العودة وغيرها، وتتجاهل إعادة التوجيه. | `view` يقبل `null`. |
+| `void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler, ModelAndView view)` | تضيف اللغة والاتجاه والمظهر والمستخدم ورابط العودة وغيرها، وتتجاهل إعادة التوجيه. رابط العودة لصفحة `GET` هو عنوانها، ولغيرها ما يحدده المتحكّم في `back`، وإلا `/`. | `view` يقبل `null`. |
 
 ### `Preferences`
 
@@ -759,6 +762,8 @@
 | `forEach((form) => {...})` | تربط التأكيد بكل نموذج يحمل `data-confirm`. | `form`: النموذج. |
 | `submit: (event) => {...}` | تمنع الإرسال إذا رُفض التأكيد. | `event`: حدث الإرسال. |
 | `change: async () => {...}` | تطلب السعر من الخادم وتعرضه مع التحذير، وتتجاهل الردود القديمة أو الفاشلة. | تُرجع `Promise`. |
+| `carrySelection()` | تنسخ وقت البداية والمدة والمعدات المختارة إلى روابط الأيام، عند كل تغيير وعند العودة إلى الصفحة. | لا معاملات. |
+| `forEach((link) => {...})` و`forEach((value, name) => {...})` | تحدّث رابط كل يوم بقيم النموذج. | `link`: الرابط، `value` و`name`: حقل النموذج. |
 | `store.get()` | هل أُغلق تلميح التثبيت. | تُرجع القيمة المخزّنة أو `null`. |
 | `store.set()` | تتذكر إغلاق التلميح وتتجاهل فشل التخزين. | لا معاملات. |
 | `click: () => {...}` | تخفي التلميح وتحفظ الاختيار. | لا معاملات. |

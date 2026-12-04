@@ -1,6 +1,7 @@
 package com.sportsfacility;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.sportsfacility.domain.Customer;
+import com.sportsfacility.domain.DuplicateCustomerException;
 import com.sportsfacility.domain.Reservation;
 import com.sportsfacility.domain.Role;
 
@@ -132,6 +134,29 @@ class SecurityTest extends WebTestBase {
                 .andExpect(unauthenticated());
         CLOCK.set("2026-12-04T12:16:00");
         login(c.getEmail(), Fixture.PASSWORD).andExpect(authenticated());
+    }
+
+    /**
+     * Every spelling that finds an account counts against the same sign-in limit.
+     *
+     * @throws Exception if a request or the registration fails
+     */
+    @Test
+    void otherSpellingsOfAnAddressShareItsLimit() throws Exception {
+        accounts.register("Sample", "kim.sully@example.com", Fixture.PASSWORD);
+        for (int i = 0; i < 5; i++) {
+            login("kim.sully@example.com", "wrong-password").andExpect(redirectedUrl("/login?error"));
+        }
+        // U+0131 (dotless i) and U+017F (long s) name the same account.
+        for (String spelling : List.of("k\u0131m.sully@example.com", "kim.\u017Fully@example.com",
+                " K\u0131M.\u017FULLY@EXAMPLE.COM ")) {
+            assertThat(accounts.findByEmail(spelling)).as(spelling).isPresent();
+            login(spelling, Fixture.PASSWORD).andExpect(redirectedUrl("/login?locked")).andExpect(unauthenticated());
+        }
+        assertThatThrownBy(() -> accounts.register("Other", "k\u0131m.sully@example.com", Fixture.PASSWORD))
+                .isInstanceOf(DuplicateCustomerException.class);
+        CLOCK.set("2026-12-04T12:16:00");
+        login("k\u0131m.sully@example.com", Fixture.PASSWORD).andExpect(authenticated());
     }
 
     @Test

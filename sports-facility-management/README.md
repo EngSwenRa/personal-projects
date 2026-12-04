@@ -190,7 +190,8 @@ java -cp build/classes MainFrame
 ```
 
 Data is saved to `customers.dat` and `reservations.dat` in the folder you run the program from. They are loaded
-automatically at startup if they exist.
+automatically at startup if they exist. If loading fails (a damaged file, or only one of the two), the program warns
+you, and saving over the files then asks for confirmation and first copies them to `*.backup-<date>-<time>.dat`.
 
 Logic tests (no display needed):
 

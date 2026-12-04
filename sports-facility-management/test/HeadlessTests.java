@@ -4,6 +4,12 @@ import java.nio.file.*;
 
 public class HeadlessTests {
 
+    /**
+     * Runs all logic tests and exits with an error code if any check fails.
+     *
+     * @param args not used
+     * @throws Exception if a test cannot be run
+     */
     public static void main(String[] args) throws Exception {
         testLinkedList();
         testModels();
@@ -11,6 +17,7 @@ public class HeadlessTests {
         testReservationValidation();
         testSearchAndRemove();
         testFiles();
+        testSafeSave();
         Check.finish("HeadlessTests");
     }
 
@@ -214,6 +221,79 @@ public class HeadlessTests {
 
         String noFolder = dir.resolve("no/such/c.dat").toString();
         Check.throwsType(IOException.class, () -> other.saveToFile(noFolder, rf), "save failure");
+
+        for (File f : dir.toFile().listFiles()) {
+            f.delete();
+        }
+        Files.delete(dir);
+    }
+
+    /**
+     * Checks that a failed save leaves both files as they were and that backups are never overwritten.
+     *
+     * @throws Exception if the temporary files cannot be used
+     */
+    static void testSafeSave() throws Exception {
+        Path dir = Files.createTempDirectory("sfms-safe");
+        Path c = dir.resolve("customers.dat");
+        Path r = dir.resolve("reservations.dat");
+        String cf = c.toString();
+        String rf = r.toString();
+
+        ReservationSystem old = new ReservationSystem();
+        old.addCustomer(new Customer("Old", 1, "old@x"));
+        old.saveToFile(cf, rf);
+        byte[] oldCustomers = Files.readAllBytes(c);
+        byte[] oldReservations = Files.readAllBytes(r);
+
+        // The reservations file cannot be moved into place after the customers file already was
+        ReservationSystem failing = new ReservationSystem() {
+            /**
+             * Fails when the reservations file is moved into place.
+             *
+             * @param source the file to move
+             * @param target the file to replace
+             * @throws IOException for the reservations file, or if the move fails
+             */
+            @Override
+            void moveFile(Path source, Path target) throws IOException {
+                if (target.getFileName().toString().equals("reservations.dat")) {
+                    throw new IOException("simulated");
+                }
+                super.moveFile(source, target);
+            }
+        };
+        failing.addCustomer(new Customer("New", 2, "new@x"));
+        Check.throwsType(IOException.class, () -> failing.saveToFile(cf, rf), "failed second move");
+        Check.that(java.util.Arrays.equals(oldCustomers, Files.readAllBytes(c)), "customers restored");
+        Check.that(java.util.Arrays.equals(oldReservations, Files.readAllBytes(r)), "reservations kept");
+        Check.equal(2, dir.toFile().list().length, "no temporary files after failed move");
+
+        // Without earlier files, a half-saved pair is removed
+        Files.delete(c);
+        Files.delete(r);
+        Check.throwsType(IOException.class, () -> failing.saveToFile(cf, rf), "failed first save");
+        Check.equal(0, dir.toFile().list().length, "no half-saved pair");
+
+        // The second file cannot be written at all
+        old.saveToFile(cf, rf);
+        oldCustomers = Files.readAllBytes(c);
+        String noFolder = dir.resolve("no/such/r.dat").toString();
+        Check.throwsType(IOException.class, () -> failing.saveToFile(cf, noFolder), "second write fails");
+        Check.that(java.util.Arrays.equals(oldCustomers, Files.readAllBytes(c)), "customers untouched");
+        Files.delete(r);
+        Files.createDirectory(r);
+        Check.throwsType(IOException.class, () -> failing.saveToFile(cf, rf), "target is a folder");
+        Check.that(java.util.Arrays.equals(oldCustomers, Files.readAllBytes(c)), "customers still untouched");
+        Check.equal(2, dir.toFile().list().length, "no temporary files after failed write");
+        Files.delete(r);
+
+        // Backups never overwrite each other
+        Path first = ReservationSystem.backupFile(cf);
+        Path second = ReservationSystem.backupFile(cf);
+        Check.that(!first.equals(second), "two backups");
+        Check.that(java.util.Arrays.equals(oldCustomers, Files.readAllBytes(first))
+                && java.util.Arrays.equals(oldCustomers, Files.readAllBytes(second)), "backup contents");
 
         for (File f : dir.toFile().listFiles()) {
             f.delete();

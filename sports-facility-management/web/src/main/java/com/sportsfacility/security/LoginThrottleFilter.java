@@ -12,8 +12,6 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.sportsfacility.service.AccountService;
-
 /** Servlet filter that applies the {@link LoginThrottle} to sign-in requests before the password is checked. */
 class LoginThrottleFilter extends OncePerRequestFilter {
     /** Matches the decoded path, like the login filter itself, so an encoded address cannot slip past. */
@@ -52,8 +50,7 @@ class LoginThrottleFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String email = AccountService.normalizeEmail(request.getParameter("email"));
-        if (!throttle.tryAcquire(email, request.getRemoteAddr())) {
+        if (!throttle.tryAcquire(request.getParameter("email"), request.getRemoteAddr())) {
             response.sendRedirect(request.getContextPath() + "/login?locked");
             return;
         }

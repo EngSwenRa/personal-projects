@@ -15,7 +15,7 @@
   <p class="alert error" role="alert" th:if="${error != null}" th:text="#{${error.messageKey()}}"></p>
 
   <nav class="dates" id="dates" th:aria-label="#{field.date}">
-    <a th:each="d : ${dates}" th:href="@{/book/{id}(id=${pitch.facilityID},date=${d},hours=${hours})}"
+    <a th:each="day : ${days}" th:href="@{${day.url}}" th:with="d=${day.date}"
        th:classappend="${d.equals(date)} ? 'on'" th:attr="aria-current=${d.equals(date)} ? 'date' : null, data-date=${d}">
       <small th:text="${d.equals(today)} ? #{book.today} : ${fmt.weekday(d)}">Day</small>
       <strong th:text="${d.dayOfMonth}">1</strong>

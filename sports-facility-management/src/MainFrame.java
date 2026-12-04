@@ -28,6 +28,8 @@ public class MainFrame extends JFrame {
 
     // transient: the window itself is never saved to a file
     transient ReservationSystem system = new ReservationSystem();
+    // Set while the saved files hold data that could not be loaded; saving over them then needs confirmation
+    private boolean loadFailed;
     final String customersFile;
     final String reservationsFile;
 
@@ -605,12 +607,33 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * Saves the data to the two files and reports success or failure in a dialog.
+     * Saves the data to the two files and reports success or failure in a dialog. After a failed
+     * load, existing files are only overwritten if the person confirms it, and they are copied to
+     * backup files first. Nothing is saved if the confirmation is refused or a backup cannot be made.
      */
     void saveData() {
         try {
+            StringBuilder backups = new StringBuilder();
+            if (loadFailed && savedFileExists()) {
+                if (!confirmOverwrite("The saved data could not be loaded, so the data in this window\n"
+                        + "does not come from the saved files and may be incomplete.\n"
+                        + "Saving replaces these files (backup copies are made first):\n"
+                        + customersFile + "\n" + reservationsFile + "\n\nOverwrite them?")) {
+                    showMessage("Save cancelled. The saved files were not changed.", "Save Data",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    return;
+                }
+                for (String file : new String[] {customersFile, reservationsFile}) {
+                    if (new File(file).isFile()) {
+                        backups.append('\n').append(ReservationSystem.backupFile(file));
+                    }
+                }
+            }
             system.saveToFile(customersFile, reservationsFile);
-            showMessage("Data saved successfully!", "Save Data", JOptionPane.INFORMATION_MESSAGE);
+            loadFailed = false;
+            showMessage("Data saved successfully!"
+                    + (backups.length() == 0 ? "" : "\nBackup copies of the old files:" + backups),
+                    "Save Data", JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException e) {
             showMessage("Error saving data: " + e.getMessage(), "File Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -618,15 +641,31 @@ public class MainFrame extends JFrame {
 
     /**
      * Replaces the current data with the saved files and reports success or failure in a dialog.
-     * If loading fails, the current data is kept.
+     * If loading fails, the current data is kept, and while any saved file exists, saving over it
+     * needs confirmation until a load or a confirmed save succeeds.
      */
     void loadData() {
         try {
             system.loadFromFile(customersFile, reservationsFile);
+            loadFailed = false;
             showMessage("Data loaded successfully!", "Load Data", JOptionPane.INFORMATION_MESSAGE);
-        } catch (IOException | ClassNotFoundException e) {
-            showMessage("Error loading data: " + e.getMessage(), "File Error", JOptionPane.ERROR_MESSAGE);
+        } catch (IOException | ClassNotFoundException | RuntimeException e) {
+            // A damaged file can also make deserialization throw an unchecked exception
+            loadFailed = savedFileExists();
+            showMessage("Error loading data: " + e.getMessage()
+                    + (loadFailed ? "\n\nWARNING: the saved data was NOT loaded. The files were not changed.\n"
+                            + "Saving now would replace them and will ask for confirmation." : ""),
+                    "File Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    /**
+     * Tells whether there is saved data that saving could destroy.
+     *
+     * @return {@code true} if at least one of the two data files exists
+     */
+    private boolean savedFileExists() {
+        return new File(customersFile).exists() || new File(reservationsFile).exists();
     }
 
     /**
@@ -634,7 +673,7 @@ public class MainFrame extends JFrame {
      * Nothing happens on first launch.
      */
     void loadOnStartup() {
-        if (new File(customersFile).exists() || new File(reservationsFile).exists()) {
+        if (savedFileExists()) {
             loadData();
         }
     }
@@ -752,6 +791,19 @@ public class MainFrame extends JFrame {
      */
     protected void showMessage(String message, String title, int type) {
         JOptionPane.showMessageDialog(this, message, title, type);
+    }
+
+    /**
+     * Asks whether the saved files may be overwritten. Cancelling is the default choice.
+     * Tests override this method.
+     *
+     * @param message the question
+     * @return {@code true} only if the person chose to overwrite
+     */
+    protected boolean confirmOverwrite(String message) {
+        Object[] options = {"Overwrite", "Cancel"};
+        return JOptionPane.showOptionDialog(this, message, "Confirm Overwrite", JOptionPane.DEFAULT_OPTION,
+                JOptionPane.WARNING_MESSAGE, null, options, options[1]) == 0;
     }
 
     /**

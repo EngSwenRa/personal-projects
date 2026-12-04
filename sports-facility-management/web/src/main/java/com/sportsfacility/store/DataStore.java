@@ -191,13 +191,15 @@ public class DataStore {
         }
 
         /**
-         * Finds a customer by e-mail address, ignoring case.
+         * Finds a customer by e-mail address. Addresses are compared by {@link Customer#emailKey(String)}, which
+         * ignores case.
          *
          * @param email the address
          * @return the customer, or empty
          */
         public Optional<Customer> customerByEmail(String email) {
-            return customerList.stream().filter(c -> c.getEmail().equalsIgnoreCase(email)).findFirst();
+            String key = Customer.emailKey(email);
+            return customerList.stream().filter(c -> Customer.emailKey(c.getEmail()).equals(key)).findFirst();
         }
 
         /**
