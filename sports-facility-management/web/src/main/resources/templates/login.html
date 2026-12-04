@@ -9,6 +9,7 @@
   <p class="alert error" role="alert" th:if="${param.error != null}" th:text="#{login.error}"></p>
   <p class="alert error" role="alert" th:if="${param.locked != null}" th:text="#{login.locked}"></p>
   <p class="alert ok" role="status" th:if="${param.registered != null}" th:text="#{login.registered}"></p>
+  <p class="alert error" role="alert" th:if="${param.expired != null}" th:text="#{login.expired}"></p>
   <p class="alert ok" role="status" th:if="${param.logout != null}" th:text="#{login.loggedOut}"></p>
   <form th:action="@{/login}" method="post" class="card stack">
     <label><span th:text="#{field.email}">E-mail</span><input type="email" name="email" autocomplete="username" required dir="ltr"></label>

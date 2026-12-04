@@ -79,8 +79,10 @@ class SecurityTest extends WebTestBase {
         mvc.perform(post("/book/1").with(as(customer)).with(csrf().useInvalidToken())).andExpect(status().isForbidden());
         mvc.perform(post("/tickets/1001/cancel").with(as(customer))).andExpect(status().isForbidden());
         mvc.perform(post("/logout").with(as(customer))).andExpect(status().isForbidden());
-        mvc.perform(post("/login").param("email", "a@b.co").param("password", "x")).andExpect(status().isForbidden());
-        mvc.perform(post("/register").param("name", "x")).andExpect(status().isForbidden());
+        mvc.perform(post("/login").servletPath("/login").param("email", "a@b.co").param("password", "x"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/login?expired"));
+        mvc.perform(post("/register").servletPath("/register").param("name", "x")).andExpect(status().is3xxRedirection());
         assertThat(bookings.forCustomer(customer.getId())).isEmpty();
     }
 

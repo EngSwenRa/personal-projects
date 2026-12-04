@@ -5,6 +5,7 @@
 <header th:replace="~{fragments/layout :: header('')}"></header>
 <main id="main" class="narrow">
   <h1 th:text="#{register.title}">Register</h1>
+  <p class="alert error" role="alert" th:if="${param.expired != null}" th:text="#{login.expired}"></p>
   <form th:action="@{/register}" th:object="${form}" method="post" class="card stack" novalidate>
     <label><span th:text="#{field.name}">Name</span><input type="text" th:field="*{name}" autocomplete="name" maxlength="60" required>
       <em class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></em></label>
