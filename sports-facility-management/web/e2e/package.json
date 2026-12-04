@@ -1,0 +1,12 @@
+{
+  "name": "sports-facility-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node check.js",
+    "media": "node media.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

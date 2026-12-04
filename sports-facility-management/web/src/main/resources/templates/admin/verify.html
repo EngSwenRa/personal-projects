@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{verify.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+<main id="main" class="narrow">
+  <nav th:replace="~{fragments/layout :: adminnav('verify')}"></nav>
+  <h1 th:text="#{verify.title}">Verify</h1>
+  <p class="lead" th:text="#{verify.hint}"></p>
+  <form method="get" th:action="@{/admin/verify}" class="card stack">
+    <label><span th:text="#{verify.label}"></span><input type="text" name="token" required dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <button class="button wide" th:text="#{verify.submit}"></button>
+  </form>
+  <section class="card verdict" th:if="${verdict != null}" th:classappend="${verdict.name() == 'VALID'} ? 'good' : 'bad'" role="status">
+    <h2 th:text="#{'verify.' + ${verdict}}"></h2>
+    <th:block th:if="${r != null}">
+      <p><strong th:text="#{ticket.number(${'' + r.reservationId})}"></strong> · <bdi th:text="${r.reservationCustomer.name}"></bdi></p>
+      <p th:text="${fmt.pitch(r.reservedPitch)}"></p>
+      <p><span th:text="${fmt.longDate(r.date)}"></span> · <bdi dir="ltr" th:text="${fmt.range(r.startHour, r.endHour)}"></bdi></p>
+      <p th:if="${verdict.name() == 'VALID'}" th:text="${today} ? #{verify.today} : #{verify.notToday}"></p>
+    </th:block>
+  </section>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('admin')}"></th:block>
+</body>
+</html>

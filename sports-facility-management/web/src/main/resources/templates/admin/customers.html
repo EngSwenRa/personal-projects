@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{nav.customers})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+<main id="main" class="wide">
+  <nav th:replace="~{fragments/layout :: adminnav('customers')}"></nav>
+  <h1 th:text="#{nav.customers}">Customers</h1>
+  <div class="table-box">
+    <table class="responsive">
+      <thead><tr><th th:text="#{field.name}"></th><th th:text="#{field.email}"></th><th th:text="#{admin.role}"></th><th th:text="#{admin.joined}"></th><th th:text="#{admin.bookingsCount}"></th></tr></thead>
+      <tbody>
+        <tr th:each="c : ${customers}">
+          <td th:attr="data-label=#{field.name}"><bdi th:text="${c.name}"></bdi></td>
+          <td th:attr="data-label=#{field.email}"><bdi dir="ltr" th:text="${c.email}"></bdi></td>
+          <td th:attr="data-label=#{admin.role}" th:text="#{'admin.role.' + ${c.role}}"></td>
+          <td th:attr="data-label=#{admin.joined}" th:text="${fmt.joined(c.createdAt)}"></td>
+          <td th:attr="data-label=#{admin.bookingsCount}" th:text="${counts.get(c.id)}"></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('admin')}"></th:block>
+</body>
+</html>

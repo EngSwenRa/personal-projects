@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{nav.dashboard})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+<main id="main" class="wide">
+  <nav th:replace="~{fragments/layout :: adminnav('dashboard')}"></nav>
+  <h1 th:text="#{nav.dashboard}">Dashboard</h1>
+  <ul class="stats">
+    <li class="card"><span th:text="#{admin.today}"></span><strong th:text="${todays.size()}"></strong></li>
+    <li class="card"><span th:text="#{admin.upcoming}"></span><strong th:text="${upcomingCount}"></strong></li>
+    <li class="card"><span th:text="#{admin.revenue30}"></span><strong th:text="${fmt.money(revenue)}"></strong></li>
+    <li class="card"><span th:text="#{admin.customers}"></span><strong th:text="${customerCount}"></strong></li>
+  </ul>
+  <h2 th:text="#{admin.todayList}">Today</h2>
+  <p class="muted" th:if="${todays.empty}" th:text="#{tickets.none}"></p>
+  <ul class="cards">
+    <li th:each="r : ${todays}"><a class="card row-card" th:href="@{/tickets/{id}(id=${r.reservationId})}">
+      <span class="info"><strong><bdi dir="ltr" th:text="${fmt.range(r.startHour, r.endHour)}"></bdi></strong>
+        <span class="muted"><span th:text="${fmt.pitch(r.reservedPitch)}"></span> · <bdi th:text="${r.reservationCustomer.name}"></bdi></span></span>
+      <span th:text="${fmt.money(r.calculateFee())}"></span></a></li>
+  </ul>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('admin')}"></th:block>
+</body>
+</html>

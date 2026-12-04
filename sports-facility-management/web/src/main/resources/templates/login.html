@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{login.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('')}"></header>
+<main id="main" class="narrow">
+  <h1 th:text="#{login.title}">Sign in</h1>
+  <p class="lead" th:text="#{app.tagline}">Tagline</p>
+  <p class="alert error" role="alert" th:if="${param.error != null}" th:text="#{login.error}"></p>
+  <p class="alert error" role="alert" th:if="${param.locked != null}" th:text="#{login.locked}"></p>
+  <p class="alert ok" role="status" th:if="${param.registered != null}" th:text="#{login.registered}"></p>
+  <p class="alert ok" role="status" th:if="${param.logout != null}" th:text="#{login.loggedOut}"></p>
+  <form th:action="@{/login}" method="post" class="card stack">
+    <label><span th:text="#{field.email}">E-mail</span><input type="email" name="email" autocomplete="username" required dir="ltr"></label>
+    <label><span th:text="#{field.password}">Password</span><input type="password" name="password" autocomplete="current-password" required dir="ltr"></label>
+    <button class="button wide" th:text="#{login.submit}">Sign in</button>
+  </form>
+  <p class="center"><span th:text="#{login.noAccount}">No account?</span> <a th:href="@{/register}" th:text="#{register.title}">Register</a></p>
+  <section class="card demo-creds" th:if="${demo}">
+    <h2 th:text="#{demo.credentials}">Demo accounts</h2>
+    <p><strong th:text="#{demo.customer}">Customer</strong> <bdi dir="ltr" th:text="${demoCustomerEmail}"></bdi> <code dir="ltr" th:text="${demoCustomerPassword}"></code></p>
+    <p><strong th:text="#{demo.admin}">Admin</strong> <bdi dir="ltr" th:text="${demoAdminEmail}"></bdi> <code dir="ltr" th:text="${demoAdminPassword}"></code></p>
+  </section>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('')}"></th:block>
+</body>
+</html>

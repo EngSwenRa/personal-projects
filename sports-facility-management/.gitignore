@@ -3,3 +3,7 @@ bin/
 *.dat
 graphify-out/cache/
 build/
+target/
+data/
+node_modules/
+test-results/

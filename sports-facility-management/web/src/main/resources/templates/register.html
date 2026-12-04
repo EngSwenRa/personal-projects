@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{register.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('')}"></header>
+<main id="main" class="narrow">
+  <h1 th:text="#{register.title}">Register</h1>
+  <form th:action="@{/register}" th:object="${form}" method="post" class="card stack" novalidate>
+    <label><span th:text="#{field.name}">Name</span><input type="text" th:field="*{name}" autocomplete="name" maxlength="60" required>
+      <em class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></em></label>
+    <label><span th:text="#{field.email}">E-mail</span><input type="email" th:field="*{email}" autocomplete="email" maxlength="254" required dir="ltr">
+      <em class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></em></label>
+    <label><span th:text="#{field.password}">Password</span><input type="password" id="password" name="password" autocomplete="new-password" minlength="10" required dir="ltr">
+      <small th:text="#{register.passwordHint}">Hint</small>
+      <em class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></em></label>
+    <button class="button wide" th:text="#{register.submit}">Create</button>
+  </form>
+  <p class="center"><span th:text="#{register.haveAccount}">Registered?</span> <a th:href="@{/login}" th:text="#{login.title}">Sign in</a></p>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('')}"></th:block>
+</body>
+</html>

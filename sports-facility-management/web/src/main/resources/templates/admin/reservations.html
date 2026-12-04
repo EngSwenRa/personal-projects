@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{nav.reservations})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+<main id="main" class="wide">
+  <nav th:replace="~{fragments/layout :: adminnav('reservations')}"></nav>
+  <h1 th:text="#{nav.reservations}">Reservations</h1>
+  <p class="alert ok" role="status" th:if="${param.cancelled != null and show == 'upcoming'}" th:text="#{admin.cancelDone}"></p>
+  <p class="alert error" role="alert" th:if="${param.failed != null}" th:text="#{admin.cancelFailed}"></p>
+  <div class="segmented filter">
+    <a th:each="s : ${ {'upcoming','all','cancelled'} }" th:href="@{/admin/reservations(show=${s})}" th:classappend="${s == show} ? 'on'" th:text="#{'admin.show.' + ${s}}"></a>
+  </div>
+  <p class="muted" th:if="${rows.empty}" th:text="#{tickets.none}"></p>
+  <div class="table-box" th:if="${!rows.empty}">
+    <table class="responsive">
+      <thead><tr><th th:text="#{csv.id}"></th><th th:text="#{invoice.customer}"></th><th th:text="#{field.pitch}"></th><th th:text="#{field.date}"></th><th th:text="#{field.time}"></th><th th:text="#{field.total}"></th><th th:text="#{field.status}"></th><th></th></tr></thead>
+      <tbody>
+        <tr th:each="r : ${rows}">
+          <td th:attr="data-label=#{csv.id}" th:text="${r.reservationId}"></td>
+          <td th:attr="data-label=#{invoice.customer}"><bdi th:text="${r.reservationCustomer.name}"></bdi></td>
+          <td th:attr="data-label=#{field.pitch}" th:text="${fmt.pitch(r.reservedPitch)}"></td>
+          <td th:attr="data-label=#{field.date}" th:text="${fmt.shortDate(r.date)}"></td>
+          <td th:attr="data-label=#{field.time}"><bdi dir="ltr" th:text="${fmt.range(r.startHour, r.endHour)}"></bdi></td>
+          <td th:attr="data-label=#{field.total}" th:text="${fmt.money(r.calculateFee())}"></td>
+          <td th:attr="data-label=#{field.status}"><span class="badge" th:classappend="${r.confirmed} ? 'good' : 'bad'" th:text="#{'status.' + ${r.status}}"></span></td>
+          <td class="actions">
+            <a class="chip" th:href="@{/tickets/{id}(id=${r.reservationId})}" th:text="#{admin.view}"></a>
+            <form th:if="${r.confirmed}" th:action="@{/admin/reservations/{id}/cancel(id=${r.reservationId})}" method="post" th:attr="data-confirm=#{ticket.cancelConfirm}">
+              <button class="chip danger-chip" th:text="#{admin.cancel}"></button>
+            </form>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('admin')}"></th:block>
+</body>
+</html>

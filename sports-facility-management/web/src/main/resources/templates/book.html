@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(${fmt.pitch(pitch)})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('book')}"></header>
+<main id="main" class="wrap">
+  <ol th:replace="~{fragments/layout :: steps(2)}"></ol>
+  <div class="title-row">
+    <div>
+      <h1 th:text="#{book.chooseTime}">Choose a time</h1>
+      <p class="lead"><span th:text="${fmt.pitch(pitch)}">Pitch</span> · <span th:text="#{book.perHour(${fmt.money(pitch.hourlyRate)})}"></span></p>
+    </div>
+    <a class="chip" th:href="@{/book}" th:text="#{book.otherPitch}">Change</a>
+  </div>
+  <p class="alert error" role="alert" th:if="${error != null}" th:text="#{${error.messageKey()}}"></p>
+
+  <nav class="dates" id="dates" th:aria-label="#{field.date}">
+    <a th:each="d : ${dates}" th:href="@{/book/{id}(id=${pitch.facilityID},date=${d},hours=${hours})}"
+       th:classappend="${d.equals(date)} ? 'on'" th:attr="aria-current=${d.equals(date)} ? 'date' : null, data-date=${d}">
+      <small th:text="${d.equals(today)} ? #{book.today} : ${fmt.weekday(d)}">Day</small>
+      <strong th:text="${d.dayOfMonth}">1</strong>
+      <small th:text="${fmt.month(d)}">Month</small>
+    </a>
+  </nav>
+
+  <form th:action="@{/book/{id}(id=${pitch.facilityID})}" method="post" id="booking" class="booking"
+        th:attr="data-quote=@{/book/{id}/quote(id=${pitch.facilityID})}">
+    <input type="hidden" name="date" th:value="${date}">
+    <fieldset class="slots-box">
+      <legend th:text="${fmt.longDate(date)}">Date</legend>
+      <p class="alert" th:if="${start == -1}" th:text="#{book.noSlots}"></p>
+      <div class="slots">
+        <label th:each="s : ${slots}" class="slot" th:classappend="${#strings.toLowerCase(s.state.name())}">
+          <input type="radio" name="start" th:value="${s.hour}" th:disabled="${!s.free()}" th:checked="${s.hour == start}" required>
+          <span><bdi dir="ltr" th:text="${fmt.hour(s.hour)}">18:00</bdi>
+            <small th:text="${s.state.name() == 'FREE'} ? #{book.available} : (${s.state.name() == 'TAKEN'} ? #{book.taken} : #{book.past})">Free</small></span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="summary">
+      <fieldset class="card">
+        <legend th:text="#{field.duration}">Duration</legend>
+        <div class="durations">
+          <label th:each="h : ${#numbers.sequence(1, 4)}"><input type="radio" name="hours" th:value="${h}" th:checked="${h == hours}"><span th:text="#{'hours.' + ${h}}">1</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="card">
+        <legend th:text="#{field.equipment}">Equipment</legend>
+        <label class="equipment" th:each="o : ${options}">
+          <span><strong th:text="${fmt.equipment(o.code)}">Item</strong>
+            <small class="muted" th:text="#{book.perHour(${fmt.money(o.rate)})}">rate</small></span>
+          <select th:name="'eq_' + ${o.code}" th:aria-label="${fmt.equipment(o.code)}">
+            <option th:each="q : ${#numbers.sequence(0, 4)}" th:value="${q}" th:text="${q}" th:selected="${q == o.quantity}">0</option>
+          </select>
+        </label>
+      </fieldset>
+      <div class="card total-box">
+        <div class="total"><span th:text="#{field.total}">Total</span><output id="total" aria-live="polite" th:text="${fmt.money(total)}">0</output></div>
+        <p class="alert error" id="warning" role="status" hidden></p>
+        <noscript><button class="button ghost wide" name="action" value="preview" th:text="#{book.preview}">Update</button></noscript>
+        <button class="button wide" id="confirm" name="action" value="confirm" th:disabled="${start == -1}" th:text="#{book.confirm}">Confirm</button>
+      </div>
+    </div>
+  </form>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('book')}"></th:block>
+</body>
+</html>

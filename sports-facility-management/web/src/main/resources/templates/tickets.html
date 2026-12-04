@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{tickets.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('tickets')}"></header>
+<main id="main" class="wrap">
+  <h1 th:text="#{tickets.title}">Tickets</h1>
+  <section th:each="group : ${ {'upcoming','history'} }" th:with="items=${group == 'upcoming' ? upcoming : history}">
+    <h2 th:text="#{'tickets.' + ${group}}">Group</h2>
+    <p class="muted" th:if="${items.empty}" th:text="#{tickets.none}">None</p>
+    <ul class="cards">
+      <li th:each="r : ${items}">
+        <a class="card row-card" th:href="@{/tickets/{id}(id=${r.reservationId})}">
+          <span class="info"><strong th:text="${fmt.pitch(r.reservedPitch)}"></strong>
+            <span class="muted"><span th:text="${fmt.longDate(r.date)}"></span> · <bdi dir="ltr" th:text="${fmt.range(r.startHour, r.endHour)}"></bdi></span>
+            <span th:text="${fmt.money(r.calculateFee())}"></span></span>
+          <span class="badge" th:classappend="${r.confirmed} ? 'good' : 'bad'" th:text="#{'status.' + ${r.status}}"></span>
+        </a>
+      </li>
+    </ul>
+  </section>
+  <p><a class="button" th:href="@{/book}" th:text="#{book.now}">Book</a></p>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('tickets')}"></th:block>
+</body>
+</html>

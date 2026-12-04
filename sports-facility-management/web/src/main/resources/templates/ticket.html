@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{ticket.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('tickets')}"></header>
+<main id="main" class="narrow">
+  <ol th:replace="~{fragments/layout :: steps(3)}" th:if="${param.booked != null}"></ol>
+  <h1 th:text="#{ticket.title}">Ticket</h1>
+  <p class="alert ok" role="status" th:if="${param.booked != null}" th:text="#{ticket.booked}"></p>
+  <p class="alert ok" role="status" th:if="${param.cancelled != null}" th:text="#{ticket.cancelled}"></p>
+  <p class="alert error" role="alert" th:if="${error != null}" th:text="#{${error.messageKey()}}"></p>
+  <article class="card ticket" th:classappend="${!r.confirmed} ? 'void'">
+    <img class="qr" th:if="${r.confirmed}" th:src="@{/tickets/{id}/qr.png(id=${r.reservationId})}" width="240" height="240" th:alt="#{ticket.qrAlt}">
+    <p class="muted center small" th:if="${r.confirmed}" th:text="#{ticket.scan}">Scan</p>
+    <div class="ticket-head">
+      <strong th:text="#{ticket.number(${'' + r.reservationId})}">Booking</strong>
+      <span class="badge" th:classappend="${r.confirmed} ? 'good' : 'bad'" th:text="#{'status.' + ${r.status}}">Status</span>
+    </div>
+    <dl>
+      <div><dt th:text="#{field.pitch}"></dt><dd th:text="${fmt.pitch(r.reservedPitch)}"></dd></div>
+      <div><dt th:text="#{field.date}"></dt><dd th:text="${fmt.longDate(r.date)}"></dd></div>
+      <div><dt th:text="#{field.time}"></dt><dd><bdi dir="ltr" th:text="${fmt.range(r.startHour, r.endHour)}"></bdi></dd></div>
+      <div><dt th:text="#{field.duration}"></dt><dd th:text="#{'hours.' + ${r.time}}"></dd></div>
+      <div th:if="${!r.equipment.empty}"><dt th:text="#{field.equipment}"></dt><dd th:text="${fmt.rentals(r.equipment)}"></dd></div>
+      <div th:if="${!own}"><dt th:text="#{invoice.customer}"></dt><dd th:text="${r.reservationCustomer.name}"></dd></div>
+      <div class="sum"><dt th:text="#{field.total}"></dt><dd th:text="${fmt.money(r.calculateFee())}"></dd></div>
+    </dl>
+    <details class="token" th:if="${r.confirmed}"><summary th:text="#{ticket.token}">Code</summary><code dir="ltr" id="token" th:text="${token}"></code></details>
+  </article>
+  <div class="stack">
+    <a class="button wide" th:if="${r.confirmed}" th:href="@{/tickets/{id}/calendar.ics(id=${r.reservationId})}" download th:text="#{ticket.calendar}">Calendar</a>
+    <a class="button ghost wide" th:href="@{/tickets/{id}/invoice.pdf(id=${r.reservationId})}" download th:text="#{ticket.invoice}">Invoice</a>
+    <form th:if="${canCancel}" th:action="@{/tickets/{id}/cancel(id=${r.reservationId})}" method="post" th:attr="data-confirm=#{ticket.cancelConfirm}">
+      <button class="button danger wide" th:text="#{ticket.cancel}">Cancel</button>
+    </form>
+    <p class="muted small center" th:if="${r.confirmed}" th:text="#{ticket.cancelNote}"></p>
+  </div>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('tickets')}"></th:block>
+</body>
+</html>

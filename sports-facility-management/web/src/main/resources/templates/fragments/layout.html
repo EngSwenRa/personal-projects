@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<head th:fragment="head(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title th:text="${title} + ' · ' + #{app.name}">App</title>
+  <meta name="theme-color" content="#fffdf8" media="(prefers-color-scheme: light)" th:if="${theme == 'system'}">
+  <meta name="theme-color" content="#171310" media="(prefers-color-scheme: dark)" th:if="${theme == 'system'}">
+  <meta name="theme-color" th:content="${theme == 'dark'} ? '#171310' : '#fffdf8'" th:if="${theme != 'system'}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" th:content="#{app.name}">
+  <link rel="manifest" th:href="@{/manifest.webmanifest}">
+  <link rel="icon" type="image/png" sizes="192x192" th:href="@{/icons/icon-192.png}">
+  <link rel="apple-touch-icon" sizes="180x180" th:href="@{/icons/apple-touch-icon.png}">
+  <link rel="preload" as="font" type="font/woff2" crossorigin th:if="${lang == 'ar'}" th:href="@{/fonts/readex-pro-arabic-400-normal.woff2}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script th:src="@{/js/app.js}" defer></script>
+</head>
+
+<header th:fragment="header(active)" class="top">
+  <a class="skip" href="#main" th:text="#{nav.skip}">Skip</a>
+  <div class="demo-banner" th:if="${demo}" th:text="#{demo.banner}">Demo</div>
+  <div class="bar">
+    <a class="brand" th:href="@{/book}"><img th:src="@{/icons/icon-192.png}" alt="" width="32" height="32"><span th:text="#{app.name}">App</span></a>
+    <nav class="mainnav" th:if="${me != null}" th:aria-label="#{app.name}">
+      <a th:href="@{/book}" th:classappend="${active == 'book'} ? 'on'" th:text="#{nav.book}">Book</a>
+      <a th:href="@{/tickets}" th:classappend="${active == 'tickets'} ? 'on'" th:text="#{nav.tickets}">Tickets</a>
+      <a th:if="${me.admin}" th:href="@{/admin}" th:classappend="${active == 'admin'} ? 'on'" th:text="#{nav.admin}">Admin</a>
+    </nav>
+    <a class="chip lang-switch" th:href="@{/prefs(lang=${lang == 'ar' ? 'en' : 'ar'},back=${back})}"
+       th:lang="${lang == 'ar' ? 'en' : 'ar'}" th:text="${lang == 'ar' ? 'English' : 'العربية'}">English</a>
+    <details class="settings">
+      <summary class="chip" th:aria-label="#{nav.settings}">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10m4 0h2M4 17h2m4 0h10M16 4v6M8 14v6"/></svg>
+      </summary>
+      <div class="menu">
+        <p class="menu-title" th:text="#{nav.theme}">Appearance</p>
+        <div class="segmented">
+          <a th:each="t : ${ {'light','dark','system'} }" th:href="@{/prefs(theme=${t},back=${back})}"
+             th:classappend="${theme == t} ? 'on'" th:attr="data-theme-choice=${t}" th:text="#{'theme.' + ${t}}">Theme</a>
+        </div>
+        <p class="who" th:if="${me != null}" th:text="${me.name}">Name</p>
+        <form th:if="${me != null}" th:action="@{/logout}" method="post">
+          <button class="button ghost wide" th:text="#{nav.logout}">Sign out</button>
+        </form>
+      </div>
+    </details>
+  </div>
+</header>
+
+<th:block th:fragment="footer(active)">
+  <aside class="a2hs" id="a2hs" hidden>
+    <p th:text="#{pwa.hint}">Install</p>
+    <button type="button" class="button ghost" id="a2hs-close" th:text="#{pwa.dismiss}">Close</button>
+  </aside>
+  <nav class="tabbar" th:if="${me != null}" th:aria-label="#{app.name}">
+    <a th:href="@{/book}" th:classappend="${active == 'book'} ? 'on'">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 5v14M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
+      <span th:text="#{nav.book}">Book</span></a>
+    <a th:href="@{/tickets}" th:classappend="${active == 'tickets'} ? 'on'">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10"/></svg>
+      <span th:text="#{nav.tickets}">Tickets</span></a>
+    <a th:if="${me.admin}" th:href="@{/admin}" th:classappend="${active == 'admin'} ? 'on'">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>
+      <span th:text="#{nav.admin}">Admin</span></a>
+  </nav>
+</th:block>
+
+<ol th:fragment="steps(current)" class="steps">
+  <li th:each="s, i : ${ {'pitch','time','ticket'} }" th:classappend="${i.count == current} ? 'on' : (${i.count < current} ? 'done')"
+      th:attr="aria-current=${i.count == current} ? 'step' : null">
+    <span class="n" th:text="${i.count}">1</span><span th:text="#{'step.' + ${s}}">Step</span>
+  </li>
+</ol>
+
+<nav th:fragment="adminnav(active)" class="subnav">
+  <a th:href="@{/admin}" th:classappend="${active == 'dashboard'} ? 'on'" th:text="#{nav.dashboard}">Dashboard</a>
+  <a th:href="@{/admin/reservations}" th:classappend="${active == 'reservations'} ? 'on'" th:text="#{nav.reservations}">Reservations</a>
+  <a th:href="@{/admin/reports}" th:classappend="${active == 'reports'} ? 'on'" th:text="#{nav.reports}">Reports</a>
+  <a th:href="@{/admin/verify}" th:classappend="${active == 'verify'} ? 'on'" th:text="#{nav.verify}">Verify</a>
+  <a th:href="@{/admin/customers}" th:classappend="${active == 'customers'} ? 'on'" th:text="#{nav.customers}">Customers</a>
+</nav>
+
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{report.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+<main id="main" class="wide">
+  <nav th:replace="~{fragments/layout :: adminnav('reports')}"></nav>
+  <h1 th:text="#{report.title}">Reports</h1>
+  <form method="get" th:action="@{/admin/reports}" class="range">
+    <label><span th:text="#{report.from}"></span><input type="date" name="from" th:value="${report.from}"></label>
+    <label><span th:text="#{report.to}"></span><input type="date" name="to" th:value="${report.to}"></label>
+    <button class="button" th:text="#{report.apply}"></button>
+    <a class="button ghost" th:href="@{/admin/reports.csv(from=${report.from},to=${report.to})}" download th:text="#{report.csv}"></a>
+  </form>
+  <ul class="stats">
+    <li class="card"><span th:text="#{report.total}"></span><strong th:text="${fmt.money(report.totalRevenue)}"></strong></li>
+    <li class="card"><span th:text="#{report.bookings}"></span><strong th:text="${report.bookings}"></strong></li>
+  </ul>
+  <div class="charts">
+    <section class="card chart-card span">
+      <h2 th:text="#{report.revenue}"></h2>
+      <div class="chart-scroll" th:utext="${revenueChart}"></div>
+      <details><summary th:text="#{report.table}"></summary>
+        <table><thead><tr><th th:text="#{field.date}"></th><th th:text="#{field.total}"></th></tr></thead>
+          <tbody><tr th:each="e : ${earningDays}"><td th:text="${fmt.shortDate(e.key)}"></td><td th:text="${fmt.money(e.value)}"></td></tr></tbody></table>
+      </details>
+    </section>
+    <section class="card chart-card">
+      <h2 th:text="#{report.occupancy}"></h2>
+      <div class="chart-scroll" th:utext="${occupancyChart}"></div>
+      <details><summary th:text="#{report.table}"></summary>
+        <table><thead><tr><th th:text="#{field.pitch}"></th><th th:text="#{report.booked}"></th><th th:text="#{report.rate}"></th></tr></thead>
+          <tbody><tr th:each="o : ${report.occupancy}"><td th:text="${fmt.pitch(o.pitch)}"></td><td th:text="#{report.hoursOf(${'' + o.bookedHours},${'' + o.availableHours})}"></td><td th:text="${o.percent()} + '%'"></td></tr></tbody></table>
+      </details>
+    </section>
+    <section class="card chart-card">
+      <h2 th:text="#{report.heatmap}"></h2>
+      <div class="chart-scroll" th:utext="${heatmapChart}"></div>
+      <p class="scale"><span th:text="#{report.scale.low}"></span>
+        <i class="swatch heat0"></i><i class="swatch heat1"></i><i class="swatch heat2"></i><i class="swatch heat3"></i><i class="swatch heat4"></i><i class="swatch heat5"></i>
+        <span th:text="#{report.scale.high}"></span></p>
+    </section>
+  </div>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('admin')}"></th:block>
+</body>
+</html>

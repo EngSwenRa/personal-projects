@@ -1,0 +1,19 @@
+# Render blueprint for the booking web app. Paths below rootDir are relative to it.
+services:
+  - type: web
+    name: sports-facility-booking
+    runtime: docker
+    plan: free
+    rootDir: sports-facility-management/web
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DEMO_MODE
+        value: "true"
+      - key: TICKET_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: FORWARD_HEADERS_STRATEGY
+        value: native

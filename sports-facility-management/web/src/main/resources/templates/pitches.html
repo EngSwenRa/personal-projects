@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}" th:dir="${dir}" th:attr="data-theme=${theme}">
+<head th:replace="~{fragments/layout :: head(#{book.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('book')}"></header>
+<main id="main" class="wrap">
+  <ol th:replace="~{fragments/layout :: steps(1)}"></ol>
+  <h1 th:text="#{book.title}">Book</h1>
+  <p class="lead" th:text="#{app.tagline}">Tagline</p>
+  <ul class="pitches">
+    <li th:each="p : ${pitches}">
+      <a class="card pitch" th:href="@{/book/{id}(id=${p.facilityID})}">
+        <svg class="court" viewBox="0 0 120 70" aria-hidden="true" th:if="${p.sport.name() == 'FOOTBALL'}"><path d="M3 3h114v64H3zM60 3v64M3 20h16v30H3M117 20h-16v30h16"/><circle cx="60" cy="35" r="11"/></svg>
+        <svg class="court" viewBox="0 0 120 70" aria-hidden="true" th:if="${p.sport.name() == 'PADEL'}"><path d="M3 3h114v64H3zM60 3v64M28 3v64M92 3v64M28 35h64"/></svg>
+        <span class="info">
+          <strong th:text="${fmt.pitch(p)}">Pitch</strong>
+          <span class="muted" th:text="#{book.perHour(${fmt.money(p.hourlyRate)})}">rate</span>
+          <span class="muted small" th:if="${p.kind == 'football'}" th:text="#{book.capacity(${'' + p.capacity})}"></span>
+          <span class="muted small" th:if="${p.kind == 'padel-indoor'}" th:text="#{book.indoor}"></span>
+          <span class="muted small" th:if="${p.kind == 'padel-outdoor'}" th:text="#{book.outdoor}"></span>
+        </span>
+        <span class="button" th:text="#{book.now}">Book</span>
+      </a>
+    </li>
+  </ul>
+</main>
+<th:block th:replace="~{fragments/layout :: footer('book')}"></th:block>
+</body>
+</html>
