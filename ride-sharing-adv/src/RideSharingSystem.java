@@ -3,22 +3,17 @@ import java.io.FileNotFoundException;
 import java.util.Scanner;
 
 /**
- * The Ride-Sharing System (Phase 2).
+ * The Ride-Sharing System.
  *
- * All data is stored in the nine BST indexes of Section 2.3 of the assignment.
- * An index is either a unique-key index (key -> object) or a non-unique-key
- * index (key -> inner BST of objects keyed by ID). The indexes only refer to
- * the objects; they never hold copies.
+ * All data is stored in nine BST indexes. An index is either a unique-key index
+ * (key -> object) or a non-unique-key index (key -> inner BST of objects keyed
+ * by ID). The indexes only refer to the objects; they never hold copies.
  *
- * This class must not print anything: all input and output is in Main.
- *
- * The file is split into sections. Each section fills only the
- * methods inside their own section (between the "===== NAME" markers).
- * Methods that are not written yet throw UnsupportedOperationException.
+ * This class never prints anything: all input and output is in Main.
  */
 public class RideSharingSystem implements IRideSharingSystem {
 
-    // ===== Shared skeleton: the nine indexes (common to all sections) =====
+    // ===== The nine indexes ==================================================
 
     // Riders
     private IBST<Integer, IRider> ridersById;
@@ -55,7 +50,7 @@ public class RideSharingSystem implements IRideSharingSystem {
         nextRideId = 1;
     }
 
-    // ===== Shared skeleton: helpers for the non-unique-key indexes =====
+    // ===== Helpers for the non-unique-key indexes ============================
 
     /**
      * Inserts id -> item into the inner BST stored under key, creating the inner
@@ -96,7 +91,43 @@ public class RideSharingSystem implements IRideSharingSystem {
         return true;
     }
 
-    // ===== RAYAN: riders =====================================================
+    /** Concatenates the in-order contents of each inner BST, keeping the order of the groups. O(g + k). */
+    private static <T> LinkedList<T> flatten(LinkedList<IBST<Integer, T>> groups) {
+        LinkedList<T> out = new LinkedList<T>();
+        if (groups.empty()) {
+            return out;
+        }
+        groups.findFirst();
+        while (true) {
+            appendAll(out, groups.retrieve().inOrder());
+            if (groups.last()) {
+                break;
+            }
+            groups.findNext();
+        }
+        return out;
+    }
+
+    /**
+     * Appends every element of source to target. LinkedList.insert adds after the
+     * current node and moves to it, so target must only ever be filled this way:
+     * its current node then stays the last one.
+     */
+    private static <T> void appendAll(LinkedList<T> target, LinkedList<T> source) {
+        if (source.empty()) {
+            return;
+        }
+        source.findFirst();
+        while (true) {
+            target.insert(source.retrieve());
+            if (source.last()) {
+                break;
+            }
+            source.findNext();
+        }
+    }
+
+    // ===== Riders ============================================================
 
     /**
      * Loads riders from a CSV file. Line format: id,fullName,email,phone,homeCity.
@@ -182,8 +213,8 @@ public class RideSharingSystem implements IRideSharingSystem {
     /**
      * Removes a rider and cascades to their rides: private rides are cancelled, the
      * rider is removed from their shared rides, and a shared ride left with no riders
-     * is cancelled. The cancelling is done by cancelRide (Member B), which removes a
-     * ride from every index and schedule; it is not reimplemented here.
+     * is cancelled. Cancelling is done by cancelRide, which removes a ride from every
+     * index and schedule.
      * Returns false if there is no rider with this ID.
      */
     @Override
@@ -229,113 +260,417 @@ public class RideSharingSystem implements IRideSharingSystem {
         return ridersById.nbKeyComp(riderId);
     }
 
-    // ===== END RAYAN =========================================================
+    // ===== Drivers ===========================================================
 
-    // ===== RIDES: drivers and tree statistics ===============================
-    // TODO (Member C): loadDriversFromCSV, addDriver, searchDriverById,
-    // searchDriversByVehicleType, getAllDrivers, removeDriver,
-    // findAvailableDrivers, indexSize, indexHeight.
-
+    /**
+     * Loads drivers from a CSV file. Line format: id,fullName,phone,vehiclePlate,vehicleType.
+     * Lines that cannot be parsed or added are skipped. Returns the number of drivers
+     * added, or -1 if the file cannot be opened.
+     */
     @Override
     public int loadDriversFromCSV(String driversFilePath) {
-        throw new UnsupportedOperationException("TODO Member C: loadDriversFromCSV");
+        Scanner file;
+        try {
+            file = new Scanner(new File(driversFilePath));
+        } catch (FileNotFoundException e) {
+            return -1;
+        }
+        int added = 0;
+        while (file.hasNextLine()) {
+            String[] f = file.nextLine().split(",");
+            if (f.length != 5) {
+                continue;
+            }
+            try {
+                Driver driver = new Driver(Integer.parseInt(f[0].trim()), f[1].trim(), f[2].trim(),
+                        f[3].trim(), VehicleType.valueOf(f[4].trim()));
+                if (addDriver(driver)) {
+                    added++;
+                }
+            } catch (IllegalArgumentException e) {
+                // Bad number, phone, plate or vehicle type: skip the line
+            }
+        }
+        file.close();
+        return added;
     }
 
+    /**
+     * Adds a driver to the three driver indexes. The ID and the plate are both checked
+     * before anything is inserted, so a rejected driver is not left in any index.
+     */
     @Override
     public boolean addDriver(IDriver driver) {
-        throw new UnsupportedOperationException("TODO Member C: addDriver");
+        if (driver == null || driver.getVehiclePlate() == null || driver.getVehicleType() == null) {
+            return false;
+        }
+        if (driversById.findKey(driver.getId()) || driversByPlate.findKey(driver.getVehiclePlate())) {
+            return false;
+        }
+        driversById.insert(driver.getId(), driver);
+        driversByPlate.insert(driver.getVehiclePlate(), driver);
+        insertNested(driversByType, driver.getVehicleType(), driver.getId(), driver);
+        return true;
     }
 
+    /** Returns the driver with this ID, or null if not found. */
     @Override
     public IDriver searchDriverById(int driverId) {
-        throw new UnsupportedOperationException("TODO Member C: searchDriverById");
+        if (driversById.findKey(driverId)) {
+            return driversById.retrieve();
+        }
+        return null;
     }
 
+    /** Returns the drivers of this vehicle type, sorted by ID (empty list if none). */
     @Override
     public LinkedList<IDriver> searchDriversByVehicleType(VehicleType vehicleType) {
-        throw new UnsupportedOperationException("TODO Member C: searchDriversByVehicleType");
+        if (vehicleType != null && driversByType.findKey(vehicleType)) {
+            return driversByType.retrieve().inOrder();
+        }
+        return new LinkedList<IDriver>();
     }
 
+    /** Returns all drivers sorted by ID. */
     @Override
     public LinkedList<IDriver> getAllDrivers() {
-        throw new UnsupportedOperationException("TODO Member C: getAllDrivers");
+        return driversById.inOrder();
     }
 
+    /**
+     * Removes a driver and cancels all of their rides.
+     * Returns false if there is no driver with this ID.
+     */
     @Override
     public boolean removeDriver(int driverId) {
-        throw new UnsupportedOperationException("TODO Member C: removeDriver");
+        IDriver driver = searchDriverById(driverId);
+        if (driver == null) {
+            return false;
+        }
+
+        // Work on a snapshot of the schedule, because cancelRide changes the schedule BST.
+        LinkedList<IRide> rides = driver.getSchedule().inOrder();
+        if (!rides.empty()) {
+            rides.findFirst();
+            while (true) {
+                cancelRide(rides.retrieve().getRideId());
+                if (rides.last()) {
+                    break;
+                }
+                rides.findNext();
+            }
+        }
+
+        driversById.removeKey(driverId);
+        driversByPlate.removeKey(driver.getVehiclePlate());
+        removeNested(driversByType, driver.getVehicleType(), driverId);
+        return true;
     }
 
+    /**
+     * Returns the drivers of this vehicle type who have no ride overlapping the time
+     * slot, sorted by ID. A null argument gives an empty list.
+     */
     @Override
     public LinkedList<IDriver> findAvailableDrivers(ITimeSlot timeSlot, VehicleType vehicleType) {
-        throw new UnsupportedOperationException("TODO Member C: findAvailableDrivers");
+        LinkedList<IDriver> available = new LinkedList<IDriver>();
+        if (timeSlot == null) {
+            return available;
+        }
+        LinkedList<IDriver> drivers = searchDriversByVehicleType(vehicleType);
+        if (drivers.empty()) {
+            return available;
+        }
+        drivers.findFirst();
+        while (true) {
+            IDriver driver = drivers.retrieve();
+            // Overlapping slots compare as equal, so findKey detects any conflict.
+            if (!driver.getSchedule().findKey(timeSlot)) {
+                available.insert(driver);
+            }
+            if (drivers.last()) {
+                break;
+            }
+            drivers.findNext();
+        }
+        return available;
     }
 
+    // ===== Index statistics ==================================================
+
+    /** Returns the BST behind an index name; throws IllegalArgumentException for null. */
+    private IBST<?, ?> indexFor(IndexName index) {
+        if (index == null) {
+            throw new IllegalArgumentException("Index name is required");
+        }
+        switch (index) {
+            case RIDERS_BY_ID:
+                return ridersById;
+            case RIDERS_BY_NAME:
+                return ridersByName;
+            case RIDERS_BY_HOME_CITY:
+                return ridersByCity;
+            case DRIVERS_BY_ID:
+                return driversById;
+            case DRIVERS_BY_PLATE:
+                return driversByPlate;
+            case DRIVERS_BY_VEHICLE_TYPE:
+                return driversByType;
+            case RIDES_BY_ID:
+                return ridesById;
+            case RIDES_BY_PICKUP_LOCATION:
+                return ridesByPickupLoc;
+            case RIDES_BY_PICKUP_TIME:
+                return ridesByPickupTime;
+            default:
+                throw new IllegalArgumentException("Unknown index: " + index);
+        }
+    }
+
+    /** Number of keys in the index (the outer BST for a nested index). */
     @Override
     public int indexSize(IndexName index) {
-        throw new UnsupportedOperationException("TODO Member C: indexSize");
+        return indexFor(index).size();
     }
 
+    /** Height of the index (the outer BST for a nested index). */
     @Override
     public int indexHeight(IndexName index) {
-        throw new UnsupportedOperationException("TODO Member C: indexHeight");
+        return indexFor(index).height();
     }
 
-    // ===== END RIDES ========================================================
+    // ===== Rides =============================================================
 
-    // ===== DRIVERS: rides ======================================================
-    // TODO (Member B): loadRidesFromCSV, schedulePrivateRide, scheduleSharedRide,
-    // cancelRide, searchRidesByPickupLocation, searchRidesByRiderName,
-    // getSharedRideParticipants, getAllRidesAlphabetically,
-    // searchRidesByPickupTimeRange.
-    // Ride IDs come from nextRideId (1, 2, 3, ...; never reused).
-
+    /**
+     * Loads rides from a CSV file, scheduling them in file order. Line format:
+     * TYPE,pickup,start,end,dropoff,driverId,riderId[;riderId...] where TYPE is PRIVATE
+     * (exactly one rider) or SHARED, and start and end are MM/DD/YYYY HH:MM.
+     * Lines that cannot be parsed or scheduled are skipped. Returns the number of rides
+     * added, or -1 if the file cannot be opened.
+     */
     @Override
     public int loadRidesFromCSV(String ridesFilePath) {
-        throw new UnsupportedOperationException("TODO Member B: loadRidesFromCSV");
+        Scanner file;
+        try {
+            file = new Scanner(new File(ridesFilePath));
+        } catch (FileNotFoundException e) {
+            return -1;
+        }
+        int added = 0;
+        while (file.hasNextLine()) {
+            if (loadRideLine(file.nextLine()) != -1) {
+                added++;
+            }
+        }
+        file.close();
+        return added;
     }
 
+    /** Schedules the ride described by one CSV line; returns its ID, or -1 if the line is rejected. */
+    private int loadRideLine(String line) {
+        String[] f = line.split(",");
+        if (f.length != 7) {
+            return -1;
+        }
+        try {
+            String type = f[0].trim();
+            String pickup = f[1].trim();
+            ITimeSlot slot = new TimeSlot(DateTime.parse(f[2]), DateTime.parse(f[3]));
+            String dropoff = f[4].trim();
+            int driverId = Integer.parseInt(f[5].trim());
+            String[] parts = f[6].split(";");
+            int[] riderIds = new int[parts.length];
+            for (int i = 0; i < parts.length; i++) {
+                riderIds[i] = Integer.parseInt(parts[i].trim());
+            }
+            if (pickup.isEmpty() || dropoff.isEmpty()) {
+                return -1;
+            }
+            if (type.equals("PRIVATE") && riderIds.length == 1) {
+                return schedulePrivateRide(pickup, dropoff, slot, riderIds[0], driverId);
+            }
+            if (type.equals("SHARED")) {
+                return scheduleSharedRide(pickup, dropoff, slot, riderIds, driverId);
+            }
+            return -1;
+        } catch (RuntimeException e) {
+            // Bad number, date or time slot (DateTime.parse can throw several kinds)
+            return -1;
+        }
+    }
+
+    /**
+     * Schedules a ride for one rider. Fails with -1, changing nothing, if an argument is
+     * null, the rider or driver does not exist, or either of them is busy during the slot.
+     */
     @Override
     public int schedulePrivateRide(String pickupLocation, String dropoffLocation, ITimeSlot timeSlot,
             int riderId, int driverId) {
-        throw new UnsupportedOperationException("TODO Member B: schedulePrivateRide");
+        if (pickupLocation == null || dropoffLocation == null || timeSlot == null) {
+            return -1;
+        }
+        IRider rider = searchRiderById(riderId);
+        IDriver driver = searchDriverById(driverId);
+        if (rider == null || driver == null
+                || rider.getSchedule().findKey(timeSlot) || driver.getSchedule().findKey(timeSlot)) {
+            return -1;
+        }
+        IRide ride = new PrivateRide(nextRideId, pickupLocation, dropoffLocation, timeSlot, driver, rider);
+        rider.getSchedule().insert(timeSlot, ride);
+        register(ride);
+        return nextRideId++;
     }
 
+    /**
+     * Schedules a ride for two or more different riders. Every rider and the driver are
+     * checked before anything changes; on any failure the result is -1.
+     */
     @Override
     public int scheduleSharedRide(String pickupLocation, String dropoffLocation, ITimeSlot timeSlot,
             int[] riderIds, int driverId) {
-        throw new UnsupportedOperationException("TODO Member B: scheduleSharedRide");
+        if (pickupLocation == null || dropoffLocation == null || timeSlot == null
+                || riderIds == null || riderIds.length < 2) {
+            return -1;
+        }
+        IDriver driver = searchDriverById(driverId);
+        if (driver == null || driver.getSchedule().findKey(timeSlot)) {
+            return -1;
+        }
+
+        // Validate all riders first; the temporary BST also detects repeated IDs.
+        IBST<Integer, IRider> riders = new BST<Integer, IRider>();
+        for (int i = 0; i < riderIds.length; i++) {
+            IRider rider = searchRiderById(riderIds[i]);
+            if (rider == null || rider.getSchedule().findKey(timeSlot)
+                    || !riders.insert(riderIds[i], rider)) {
+                return -1;
+            }
+        }
+
+        // All checks passed: build the ride and add it to every schedule.
+        ISharedRide ride = new SharedRide(nextRideId, pickupLocation, dropoffLocation, timeSlot, driver);
+        for (int i = 0; i < riderIds.length; i++) {
+            IRider rider = searchRiderById(riderIds[i]);
+            ride.addParticipant(rider);
+            rider.getSchedule().insert(timeSlot, ride);
+        }
+        register(ride);
+        return nextRideId++;
     }
 
+    /** Adds a new ride to the driver's schedule and to the three ride indexes. */
+    private void register(IRide ride) {
+        ride.getDriver().getSchedule().insert(ride.getTimeSlot(), ride);
+        ridesById.insert(ride.getRideId(), ride);
+        insertNested(ridesByPickupLoc, ride.getPickupLocation(), ride.getRideId(), ride);
+        insertNested(ridesByPickupTime, ride.getTimeSlot().getStart(), ride.getRideId(), ride);
+    }
+
+    /**
+     * Removes a ride from the three ride indexes and from the schedules of its driver
+     * and riders. Returns false if there is no ride with this ID.
+     */
     @Override
     public boolean cancelRide(int rideId) {
-        throw new UnsupportedOperationException("TODO Member B: cancelRide");
+        if (!ridesById.findKey(rideId)) {
+            return false;
+        }
+        IRide ride = ridesById.retrieve();
+        ridesById.removeKey(rideId);
+        removeNested(ridesByPickupLoc, ride.getPickupLocation(), rideId);
+        removeNested(ridesByPickupTime, ride.getTimeSlot().getStart(), rideId);
+        unschedule(ride.getDriver(), ride);
+        if (ride instanceof IPrivateRide) {
+            unschedule(((IPrivateRide) ride).getRider(), ride);
+        } else if (ride instanceof ISharedRide) {
+            LinkedList<IRider> riders = ((ISharedRide) ride).getParticipants();
+            if (!riders.empty()) {
+                riders.findFirst();
+                while (true) {
+                    unschedule(riders.retrieve(), ride);
+                    if (riders.last()) {
+                        break;
+                    }
+                    riders.findNext();
+                }
+            }
+        }
+        return true;
     }
 
+    /** Removes the ride from the person's schedule, but only if the entry found is that very ride. */
+    private static void unschedule(IPerson person, IRide ride) {
+        IBST<ITimeSlot, IRide> schedule = person.getSchedule();
+        if (schedule.findKey(ride.getTimeSlot()) && schedule.retrieve() == ride) {
+            schedule.removeKey(ride.getTimeSlot());
+        }
+    }
+
+    /** Returns the rides from this pickup location (exact match), sorted by ride ID. */
     @Override
     public LinkedList<IRide> searchRidesByPickupLocation(String pickupLocation) {
-        throw new UnsupportedOperationException("TODO Member B: searchRidesByPickupLocation");
+        if (pickupLocation != null && ridesByPickupLoc.findKey(pickupLocation)) {
+            return ridesByPickupLoc.retrieve().inOrder();
+        }
+        return new LinkedList<IRide>();
     }
 
+    /** Returns the rides of every rider with this full name, each ride once, sorted by ride ID. */
     @Override
     public LinkedList<IRide> searchRidesByRiderName(String riderName) {
-        throw new UnsupportedOperationException("TODO Member B: searchRidesByRiderName");
+        // A temporary BST keyed by ride ID removes repeats and gives the ID order.
+        IBST<Integer, IRide> found = new BST<Integer, IRide>();
+        if (riderName == null) {
+            return found.inOrder();
+        }
+        LinkedList<IRider> riders = searchRidersByName(riderName);
+        if (!riders.empty()) {
+            riders.findFirst();
+            while (true) {
+                LinkedList<IRide> rides = riders.retrieve().getSchedule().inOrder();
+                if (!rides.empty()) {
+                    rides.findFirst();
+                    while (true) {
+                        found.insert(rides.retrieve().getRideId(), rides.retrieve());
+                        if (rides.last()) {
+                            break;
+                        }
+                        rides.findNext();
+                    }
+                }
+                if (riders.last()) {
+                    break;
+                }
+                riders.findNext();
+            }
+        }
+        return found.inOrder();
     }
 
+    /** Returns the participants of a shared ride sorted by rider ID; empty if there is no such shared ride. */
     @Override
     public LinkedList<IRider> getSharedRideParticipants(int rideId) {
-        throw new UnsupportedOperationException("TODO Member B: getSharedRideParticipants");
+        if (ridesById.findKey(rideId) && ridesById.retrieve() instanceof ISharedRide) {
+            return ((ISharedRide) ridesById.retrieve()).getParticipants();
+        }
+        return new LinkedList<IRider>();
     }
 
+    /** Returns all rides ordered by pickup location, then ride ID. */
     @Override
     public LinkedList<IRide> getAllRidesAlphabetically() {
-        throw new UnsupportedOperationException("TODO Member B: getAllRidesAlphabetically");
+        return flatten(ridesByPickupLoc.inOrder());
     }
 
+    /**
+     * Returns the rides with from <= pickup date/time <= to, ordered by pickup date/time,
+     * then ride ID. Empty if an argument is null or from is later than to.
+     */
     @Override
     public LinkedList<IRide> searchRidesByPickupTimeRange(IDateTime from, IDateTime to) {
-        throw new UnsupportedOperationException("TODO Member B: searchRidesByPickupTimeRange");
+        if (from == null || to == null || from.compareTo(to) > 0) {
+            return new LinkedList<IRide>();
+        }
+        return flatten(ridesByPickupTime.rangeSearch(from, to));
     }
-
-    // ===== END DRIVERS =========================================================
 }

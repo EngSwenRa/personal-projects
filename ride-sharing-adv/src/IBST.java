@@ -1,6 +1,6 @@
 /**
- * A Binary Search Tree whose key can be any comparable type: the generic
- * version of the BST class developed in class. Keys are unique and must be
+ * A generic Binary Search Tree whose key can be any comparable type.
+ * Keys are unique and must be
  * compared only with compareTo. n is the number of keys, h the height.
  */
 public interface IBST<K extends Comparable<K>, T> {

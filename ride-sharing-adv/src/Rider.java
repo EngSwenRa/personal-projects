@@ -3,10 +3,9 @@ public class Rider extends Person implements IRider {
     private String email;
     private String homeCity;
 
-    // email comes BEFORE phoneNumber - the order the assignment mandates,
-    // and the same order as the columns of riders_100.csv
+    // email comes BEFORE phoneNumber, the same order as the columns of riders_100.csv
     public Rider(int id, String name, String email, String phoneNumber, String homeCity) {
-        super(id, name, phoneNumber);                  // ← تعديل ١
+        super(id, name, phoneNumber);
         this.email = email;
         this.homeCity = homeCity;
     }
@@ -16,14 +15,10 @@ public class Rider extends Person implements IRider {
         return email;
     }
 
-    // ← تعديل ٢: setEmail انحذفت
-
     @Override
     public String getHomeCity() {
         return homeCity;
     }
-
-    // ← تعديل ٣: setHomeCity انحذفت
 
     // Strictly by ID. Written as two comparisons rather than a subtraction,
     // which overflows for very large IDs

@@ -1,5 +1,5 @@
 /**
- * BST - the generic Binary Search Tree of Phase 2.
+ * BST - a generic Binary Search Tree.
  *
  * Keys are unique and are compared only with compareTo, never with <, > or ==.
  * The number of keys is kept in a field, so size() is O(1).

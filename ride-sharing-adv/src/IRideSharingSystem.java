@@ -1,6 +1,6 @@
 /**
- * The Ride-Sharing System (Phase 2). It must store its data in the BST indexes
- * listed in Section 2.3 of the assignment. Ride IDs are assigned 1, 2, 3, ...
+ * The Ride-Sharing System. It stores its data in nine BST indexes (see
+ * IndexName). Ride IDs are assigned 1, 2, 3, ...
  * to rides as they are scheduled successfully; IDs are never reused.
  * Methods returning a LinkedList return an empty list (never null) when there
  * are no results.

@@ -1,11 +1,7 @@
 /**
- * A ride: pickup and drop-off locations, a time slot and a driver. Rides are
- * immutable. The ride ID is assigned by RideSharingSystem, and rides are
- * compared by ride ID. Whether a rider takes part is left to the subclasses.
- *
- * Author: Member B. Rayan only assumed this class so that SharedRide compiles.
- * Member B is free to edit or replace it; keep the constructor signature
- * (rideId, pickupLocation, dropoffLocation, timeSlot, driver) so SharedRide still works.
+ * A ride: pickup and drop-off locations, a time slot and a driver. These fields
+ * are immutable. The ride ID is assigned by RideSharingSystem, and rides are
+ * compared by ride ID. Which riders take part is decided by the subclasses.
  */
 public abstract class Ride implements IRide {
     private final int rideId;
@@ -15,6 +11,8 @@ public abstract class Ride implements IRide {
     private final IDriver driver;
 
     public Ride(int rideId, String pickupLocation, String dropoffLocation, ITimeSlot timeSlot, IDriver driver) {
+        if (pickupLocation == null || dropoffLocation == null || timeSlot == null || driver == null)
+            throw new IllegalArgumentException("A ride needs both locations, a time slot and a driver");
         this.rideId = rideId;
         this.pickupLocation = pickupLocation;
         this.dropoffLocation = dropoffLocation;

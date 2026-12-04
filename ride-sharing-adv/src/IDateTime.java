@@ -1,7 +1,6 @@
 /**
  * Minimal date/time abstraction used by time slots.
  * Implementations must define chronological ordering via compareTo.
- * (Same methods as in Phase 1.)
  */
 public interface IDateTime extends Comparable<IDateTime> {
 

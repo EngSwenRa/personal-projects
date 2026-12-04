@@ -1,4 +1,4 @@
-# Report, question 2: BSTs inside BSTs
+# BSTs inside BSTs
 
 Notation: n riders; d distinct names; c distinct home cities; k riders sharing the name (or city) in question;
 h<sub>d</sub> the height of the outer name BST (d keys); h<sub>k</sub> the height of the inner BST (k keys).
@@ -64,14 +64,13 @@ The gain from the inner BST grows with k, so it matters most for non-unique fiel
 
 ## Our data
 
-riders_100.csv has n = 100 riders, d = 96 distinct names (the largest group has k = 2: Aisha Al-Farhan, Mohammed Al-Otaibi,
-Haya Al-Dosari and Karim Al-Zubaidi appear twice) and c = 28 distinct home cities (the largest group is KhobarSouth with k = 7).
+riders_100.csv has n = 100 riders, d = 96 distinct names (the largest group has k = 2: four names appear twice) and c = 28 distinct home cities (the largest group is KhobarSouth with k = 7).
 With these sizes the inner BSTs are tiny, so the name index behaves almost like a unique index, while the city index is where the inner BST pays off most.
 
 # Class diagram
 
-![Class diagram of the Phase 2 system](class-diagram.png)
+![Class diagram of the system](class-diagram.png)
 
-Colors show who owns each class: yellow Rayan, green Member C, red Member B. Light blue boxes are the given interfaces.
-Dashed arrows with a hollow head mean "implements", solid arrows with a hollow head mean "extends",
-and a filled diamond means the class at the diamond owns the other one.
+Light blue boxes are interfaces and white boxes are classes and enums. Dashed arrows with a hollow head mean "implements",
+solid arrows with a hollow head mean "extends", a filled diamond means the class at the diamond owns the other one,
+and open arrowheads mean "refers to" or "uses".

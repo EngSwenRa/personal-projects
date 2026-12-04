@@ -1,17 +1,12 @@
 import java.util.Scanner;
 
 /**
- * Console menu for the Ride-Sharing System (Phase 2).
+ * Console menu for the Ride-Sharing System.
  *
  * At start-up it loads riders, drivers and rides from the three CSV files (in
  * that order, because rides refer to existing riders and drivers) and prints
  * how many records were loaded from each. Then it shows the menu in a loop
- * until the user chooses 0.
- *
- * The menu shell and the input
- * helpers are the starting point; each person fills only the cases of their
- * own options (between the "===== NAME" markers). Cases that are not written
- * yet print a "not implemented yet" message.
+ * until the user chooses 0 or the input ends.
  */
 public class Main {
     static Scanner input = new Scanner(System.in);                   // keyboard input
@@ -25,24 +20,15 @@ public class Main {
         do {
             printMenu();
             choice = readInt("Enter your choice: ");
-            try {
-                runOption(choice);
-            } catch (UnsupportedOperationException e) {
-                // The method is still a stub: say so instead of crashing.
-                System.out.println("Not implemented yet: " + e.getMessage());
-            }
+            runOption(choice);
         } while (choice != 0);
     }
 
     /** Loads riders, drivers and rides (in this order) and prints how many records each file gave. */
     static void loadFiles() {
         report("riders", "riders_100.csv", system.loadRidersFromCSV("riders_100.csv"));
-        try {
-            report("drivers", "drivers_30.csv", system.loadDriversFromCSV("drivers_30.csv"));
-            report("rides", "rides_40.csv", system.loadRidesFromCSV("rides_40.csv"));
-        } catch (UnsupportedOperationException e) {
-            System.out.println("Not implemented yet: " + e.getMessage());
-        }
+        report("drivers", "drivers_30.csv", system.loadDriversFromCSV("drivers_30.csv"));
+        report("rides", "rides_40.csv", system.loadRidesFromCSV("rides_40.csv"));
     }
 
     /** Prints the result of one load: the number of records, or an error if the file was not found. */
@@ -56,7 +42,6 @@ public class Main {
     /** Runs the menu option chosen by the user. */
     static void runOption(int choice) {
         switch (choice) {
-            // ===== RAYAN: riders (options 1, 2, 3, 7, 12) =====
             case 1:
                 printList(system.getAllRiders());
                 break;
@@ -64,33 +49,35 @@ public class Main {
                 searchRiderById();
                 break;
             case 3:
-                printList(system.searchRidersByHomeCity(readText("Home city: ")));
+                printList(system.searchRidersByHomeCity(readRequired("Home city: ")));
+                break;
+            case 4:
+                printList(system.getAllRidesAlphabetically());
+                break;
+            case 5:
+                showSchedule();
+                break;
+            case 6:
+                showIndexStatistics();
                 break;
             case 7:
                 addRider();
                 break;
+            case 8:
+                listRidesInRange();
+                break;
+            case 9:
+                findAvailableDrivers();
+                break;
+            case 10:
+                addRide();
+                break;
+            case 11:
+                cancelRide();
+                break;
             case 12:
                 removeRider();
                 break;
-            // ===== END RAYAN =====
-
-            // ===== RIDES: drivers, schedules, statistics (options 5, 6, 9) =====
-            case 5:
-            case 6:
-            case 9:
-                System.out.println("Option " + choice + " is not implemented yet (Member C).");
-                break;
-            // ===== END RIDES =====
-
-            // ===== DRIVERS: rides (options 4, 8, 10, 11) =====
-            case 4:
-            case 8:
-            case 10:
-            case 11:
-                System.out.println("Option " + choice + " is not implemented yet (Member B).");
-                break;
-            // ===== END DRIVERS =====
-
             case 0:
                 System.out.println("Goodbye!");
                 break;
@@ -99,7 +86,7 @@ public class Main {
         }
     }
 
-    /** Prints the menu, numbered exactly as in the assignment. */
+    /** Prints the menu. */
     static void printMenu() {
         System.out.println();
         System.out.println("===== Ride-Sharing System =====");
@@ -118,7 +105,7 @@ public class Main {
         System.out.println("0. Exit");
     }
 
-    // ===== RAYAN: rider options ==============================================
+    // ===== Rider options =====================================================
 
     /** Option 2: finds a rider by ID and shows how many nodes the search visited. */
     static void searchRiderById() {
@@ -134,10 +121,10 @@ public class Main {
     /** Option 7: reads the details of a rider and adds the rider to the system. */
     static void addRider() {
         int id = readInt("ID: ");
-        String name = readText("Full name: ");
-        String email = readText("Email: ");
-        String phone = readText("Phone (10 digits): ");
-        String city = readText("Home city: ");
+        String name = readRequired("Full name: ");
+        String email = readRequired("Email: ");
+        String phone = readPhone("Phone (10 digits): ");
+        String city = readRequired("Home city: ");
         try {
             // Rider constructor order is (id, name, email, phone, homeCity)
             Rider rider = new Rider(id, name, email, phone, city);
@@ -159,9 +146,101 @@ public class Main {
             System.out.println("No rider with ID " + id);
     }
 
-    // ===== END RAYAN =========================================================
+    // ===== Ride, schedule and driver options =================================
 
-    // ===== Shared helpers (used by all three) ================================
+    /** Option 5: lists the rides of one rider or one driver in time order. */
+    static void showSchedule() {
+        String kind = readText("Rider or driver (R/D): ");
+        while (!kind.equalsIgnoreCase("R") && !kind.equalsIgnoreCase("D")) {
+            System.out.println("Please type R or D.");
+            kind = readText("Rider or driver (R/D): ");
+        }
+        boolean isRider = kind.equalsIgnoreCase("R");
+        int id = readInt(isRider ? "Rider ID: " : "Driver ID: ");
+        IPerson person;
+        if (isRider)
+            person = system.searchRiderById(id);
+        else
+            person = system.searchDriverById(id);
+        if (person == null) {
+            System.out.println("No " + (isRider ? "rider" : "driver") + " with ID " + id);
+            return;
+        }
+        System.out.println(person);
+        printList(person.getSchedule().inOrder());
+    }
+
+    /** Option 6: prints each index with its size, its height and the smallest height possible for that size. */
+    static void showIndexStatistics() {
+        System.out.printf("%-26s %5s %7s %8s%n", "Index", "Size", "Height", "Minimum");
+        for (IndexName name : IndexName.values()) {
+            int size = system.indexSize(name);
+            System.out.printf("%-26s %5d %7d %8d%n", name, size, system.indexHeight(name), minimalHeight(size));
+        }
+    }
+
+    /** Smallest height of a binary tree with n nodes: the first h with 2^h - 1 >= n. */
+    static int minimalHeight(int n) {
+        int height = 0;
+        long capacity = 0;
+        while (capacity < n) {
+            capacity = 2 * capacity + 1;
+            height++;
+        }
+        return height;
+    }
+
+    /** Option 8: lists the rides whose pickup time lies in a range (both ends included). */
+    static void listRidesInRange() {
+        IDateTime from = readDateTime("From (MM/DD/YYYY HH:MM): ");
+        IDateTime to = readDateTime("To (MM/DD/YYYY HH:MM): ");
+        while (to.compareTo(from) < 0) {
+            System.out.println("The end of the range cannot be earlier than its start.");
+            to = readDateTime("To (MM/DD/YYYY HH:MM): ");
+        }
+        printList(system.searchRidesByPickupTimeRange(from, to));
+    }
+
+    /** Option 9: lists the drivers of a vehicle type who are free during a time slot. */
+    static void findAvailableDrivers() {
+        VehicleType type = readVehicleType();
+        ITimeSlot slot = readTimeSlot();
+        printList(system.findAvailableDrivers(slot, type));
+    }
+
+    /** Option 10: reads a private or shared ride and schedules it. */
+    static void addRide() {
+        String kind = readText("Private or shared (P/S): ");
+        while (!kind.equalsIgnoreCase("P") && !kind.equalsIgnoreCase("S")) {
+            System.out.println("Please type P or S.");
+            kind = readText("Private or shared (P/S): ");
+        }
+        String pickup = readRequired("Pickup location: ");
+        String dropoff = readRequired("Drop-off location: ");
+        ITimeSlot slot = readTimeSlot();
+        int driverId = readInt("Driver ID: ");
+        int rideId;
+        if (kind.equalsIgnoreCase("P"))
+            rideId = system.schedulePrivateRide(pickup, dropoff, slot, readInt("Rider ID: "), driverId);
+        else
+            rideId = system.scheduleSharedRide(pickup, dropoff, slot, readRiderIds(), driverId);
+        if (rideId == -1)
+            System.out.println("Could not schedule the ride: the driver and every rider must exist"
+                    + " and be free during this time.");
+        else
+            System.out.println("Ride scheduled with ID " + rideId);
+    }
+
+    /** Option 11: cancels a ride. */
+    static void cancelRide() {
+        int id = readInt("Ride ID: ");
+        if (system.cancelRide(id))
+            System.out.println("Ride cancelled.");
+        else
+            System.out.println("No ride with ID " + id);
+    }
+
+    // ===== Input and output helpers ==========================================
 
     /** Prints every element of the list on its own line, or a "no results" message. */
     static <T> void printList(LinkedList<T> list) {
@@ -178,25 +257,104 @@ public class Main {
         }
     }
 
-    /** Prints the message and returns the line the user types, without surrounding spaces. */
+    /** Prints the message and returns the line the user types, without surrounding spaces. Exits if the input ends. */
     static String readText(String message) {
         System.out.print(message);
+        if (!input.hasNextLine()) {
+            System.out.println();
+            System.out.println("End of input. Goodbye!");
+            System.exit(0);
+        }
         return input.nextLine().trim();
+    }
+
+    /** Asks again until the user types something. */
+    static String readRequired(String message) {
+        String text = readText(message);
+        while (text.isEmpty()) {
+            System.out.println("This value cannot be empty.");
+            text = readText(message);
+        }
+        return text;
     }
 
     /** Prints the message and asks again until the user types a whole number. */
     static int readInt(String message) {
-        int number = 0;
-        boolean ok = false;
-        while (!ok) {
-            String text = readText(message);
+        while (true) {
             try {
-                number = Integer.parseInt(text);
-                ok = true;
+                return Integer.parseInt(readText(message));
             } catch (NumberFormatException e) {
                 System.out.println("Please type a whole number.");
             }
         }
-        return number;
+    }
+
+    /** Asks again until the user types exactly 10 digits. */
+    static String readPhone(String message) {
+        String text = readText(message);
+        while (!text.matches("[0-9]{10}")) {
+            System.out.println("The phone number must be exactly 10 digits.");
+            text = readText(message);
+        }
+        return text;
+    }
+
+    /** Asks again until the user types a date and time exactly in the form MM/DD/YYYY HH:MM. */
+    static IDateTime readDateTime(String message) {
+        while (true) {
+            String text = readText(message);
+            try {
+                IDateTime value = DateTime.parse(text);
+                if (value.format().equals(text))
+                    return value;
+            } catch (RuntimeException e) {
+                // Fall through to the message below
+            }
+            System.out.println("Please use the form MM/DD/YYYY HH:MM, for example 09/05/2026 14:30.");
+        }
+    }
+
+    /** Reads a start and an end, asking for the end again until it is after the start. */
+    static ITimeSlot readTimeSlot() {
+        IDateTime start = readDateTime("Start (MM/DD/YYYY HH:MM): ");
+        IDateTime end = readDateTime("End (MM/DD/YYYY HH:MM): ");
+        while (end.compareTo(start) <= 0) {
+            System.out.println("The end must be after the start.");
+            end = readDateTime("End (MM/DD/YYYY HH:MM): ");
+        }
+        return new TimeSlot(start, end);
+    }
+
+    /** Asks again until the user types the name of a vehicle type. */
+    static VehicleType readVehicleType() {
+        while (true) {
+            String text = readText("Vehicle type (SEDAN, LUXURY_SEDAN, SUV, VAN): ");
+            for (VehicleType type : VehicleType.values()) {
+                if (type.name().equalsIgnoreCase(text))
+                    return type;
+            }
+            System.out.println("Unknown vehicle type.");
+        }
+    }
+
+    /** Asks again until the user types at least two different rider IDs, separated by spaces, commas or semicolons. */
+    static int[] readRiderIds() {
+        while (true) {
+            String[] parts = readText("Rider IDs (two or more): ").split("[ ,;]+");
+            try {
+                int[] ids = new int[parts.length];
+                boolean repeated = false;
+                for (int i = 0; i < parts.length; i++) {
+                    ids[i] = Integer.parseInt(parts[i]);
+                    for (int j = 0; j < i; j++)
+                        repeated = repeated || ids[j] == ids[i];
+                }
+                if (ids.length >= 2 && !repeated)
+                    return ids;
+            } catch (NumberFormatException e) {
+                // Fall through to the message below
+            }
+            System.out.println("Please type at least two different whole numbers.");
+        }
     }
 }

@@ -1,5 +1,5 @@
 /**
- * The nine indexes of Section 2.3, used to ask the system for an index's
+ * The nine indexes of the system, used to ask the system for an index's
  * size and height.
  */
 public enum IndexName {
