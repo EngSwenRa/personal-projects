@@ -1,0 +1,33 @@
+digraph G {
+  rankdir=BT; fontname="Helvetica"; node [shape=box, fontname="Helvetica", fontsize=10, style=filled, fillcolor="#ffffff"]; edge [fontname="Helvetica", fontsize=9];
+  // interfaces (light blue)
+  node [fillcolor="#e8f0fe"];
+  IBST [label="«interface»\nIBST<K,T>"]; ITimeSlot [label="«interface»\nITimeSlot"]; IDateTime [label="«interface»\nIDateTime"];
+  IPerson [label="«interface»\nIPerson"]; IRider [label="«interface»\nIRider"]; IDriver [label="«interface»\nIDriver"];
+  IRide [label="«interface»\nIRide"]; IPrivateRide [label="«interface»\nIPrivateRide"]; ISharedRide [label="«interface»\nISharedRide"];
+  IRSS [label="«interface»\nIRideSharingSystem"];
+  // classes and enums (white)
+  node [fillcolor="#ffffff"];
+  BST [label="BST<K,T>"]; BSTNode [label="BSTNode<K,T>"];
+  Person [label="«abstract»\nPerson"]; Rider [label="Rider"]; Driver [label="Driver"];
+  TimeSlot [label="TimeSlot"]; DateTime [label="DateTime"];
+  Ride [label="«abstract»\nRide"]; PrivateRide [label="PrivateRide"]; SharedRide [label="SharedRide"];
+  RSS [label="RideSharingSystem"]; Main [label="Main"];
+  LinkedList [label="LinkedList<T>"]; NodeCls [label="Node<T>"];
+  VehicleType [label="«enum»\nVehicleType"]; IndexName [label="«enum»\nIndexName"];
+  // realization (dashed, hollow triangle) and inheritance (solid, hollow triangle)
+  edge [arrowhead=empty, style=dashed];
+  BST -> IBST; TimeSlot -> ITimeSlot; DateTime -> IDateTime; Person -> IPerson; Rider -> IRider; Driver -> IDriver;
+  Ride -> IRide; PrivateRide -> IPrivateRide; SharedRide -> ISharedRide; RSS -> IRSS;
+  edge [arrowhead=empty, style=solid];
+  IRider -> IPerson; IDriver -> IPerson; IPrivateRide -> IRide; ISharedRide -> IRide;
+  Rider -> Person; Driver -> Person; PrivateRide -> Ride; SharedRide -> Ride;
+  // composition (filled diamond at the owner)
+  edge [dir=back, arrowtail=diamond, arrowhead=none, style=solid];
+  RSS -> BST [label="9 indexes"]; BST -> BSTNode [label="root, current"]; Person -> BST [label="schedule"]; SharedRide -> BST [label="participants"];
+  Ride -> TimeSlot [label="timeSlot"]; TimeSlot -> DateTime [label="start, end"]; LinkedList -> NodeCls [label="head, current"];
+  // associations and uses
+  edge [dir=forward, arrowtail=none, arrowhead=vee, style=solid];
+  Main -> RSS [label="uses"]; Ride -> IDriver [label="driver"]; PrivateRide -> IRider [label="rider"];
+  Driver -> VehicleType [label="vehicleType"]; RSS -> IndexName [label="statistics", style=dashed];
+}

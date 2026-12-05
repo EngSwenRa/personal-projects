@@ -1,0 +1,7 @@
+bin/
+*.class
+.settings/
+.DS_Store
+server/build/
+ios/build/
+xcuserdata/
