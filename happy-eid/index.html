@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1b33">
+  <title>عيد 2026 | إلى أبو ريان</title>
+  <meta name="description" content="بطاقة معايدة إلى أبو ريان بمناسبة عيد 2026.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌙</text></svg>">
+  <style>
+    @font-face { font-family: "Readex Pro"; font-weight: 400; font-display: swap; src: url(fonts/readex-pro-arabic-400-normal.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
+    @font-face { font-family: "Readex Pro"; font-weight: 700; font-display: swap; src: url(fonts/readex-pro-arabic-700-normal.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
+    @font-face { font-family: "Readex Pro"; font-weight: 400; font-display: swap; src: url(fonts/readex-pro-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+    @font-face { font-family: "Readex Pro"; font-weight: 700; font-display: swap; src: url(fonts/readex-pro-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      font-family: "Readex Pro", Tahoma, Arial, sans-serif;
+      color: #2b2417;
+      background: #0f1b33 radial-gradient(circle at 50% 0%, #25406f, #0f1b33 65%) fixed;
+      overflow-x: hidden;
+    }
+
+    .stars span {
+      position: fixed;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #fff;
+      pointer-events: none;
+      animation: twinkle 3s ease-in-out infinite;
+    }
+
+    .card {
+      position: relative;
+      width: min(100%, 560px);
+      padding: 40px 28px 36px;
+      text-align: center;
+      background: #fffaf0;
+      border-radius: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+      animation: rise .9s ease-out both;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border: 1.5px solid #d8b56a;
+      border-radius: 16px;
+      pointer-events: none;
+    }
+
+    .moon { width: 96px; height: 96px; }
+    h1 { margin: 12px 0 4px; font-size: clamp(2rem, 9vw, 2.75rem); }
+    h2 { margin: 0 0 24px; font-size: 1.25rem; font-weight: 400; color: #85631f; }
+    p { margin: 0 0 14px; font-size: 1.15rem; line-height: 2; }
+    .sign { margin-top: 24px; font-weight: 700; color: #85631f; }
+
+    button {
+      position: relative;
+      margin-top: 8px;
+      padding: 12px 28px;
+      font: 700 1rem "Readex Pro", Tahoma, sans-serif;
+      color: #fffaf0;
+      background: #85631f;
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    button:hover { background: #6d5119; }
+    button:focus-visible { outline: 3px solid #25406f; outline-offset: 3px; }
+
+    .confetti {
+      position: fixed;
+      top: -16px;
+      width: 9px;
+      height: 14px;
+      border-radius: 2px;
+      pointer-events: none;
+      animation: fall linear both;
+    }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+    @keyframes twinkle { 50% { opacity: .2; } }
+    @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+      .confetti { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+
+  <main class="card">
+    <svg class="moon" viewBox="0 0 100 100" aria-hidden="true">
+      <mask id="cut">
+        <rect width="100" height="100" fill="#fff"/>
+        <circle cx="64" cy="40" r="32" fill="#000"/>
+      </mask>
+      <circle cx="47" cy="52" r="40" fill="#d8a93f" mask="url(#cut)"/>
+      <path d="M72 24l3.5 8.5 8.5 3.5-8.5 3.5-3.5 8.5-3.5-8.5-8.5-3.5 8.5-3.5z" fill="#d8a93f"/>
+    </svg>
+
+    <h1>عيد 2026</h1>
+    <h2>إلى أبو ريان — <bdi>Best Dad Ever</bdi></h2>
+
+    <p>أبي الغالي،</p>
+    <p>كل عام وأنت بخير،<br>وأنت أفضل أب في الدنيا.</p>
+    <p>هذا الموقع هدية بسيطة مني لك،<br>أدام الله عليك الصحة والعافية، وأطال في عمرك.</p>
+    <p class="sign">ابنك ريان</p>
+
+    <button type="button" id="celebrate" hidden>احتفل بالعيد 🎉</button>
+  </main>
+
+  <script>
+    (function () {
+      var COLORS = ['#d8a93f', '#fffaf0', '#6fb3a8', '#e2806a'];
+
+      /** Scatters small twinkling stars over the background. */
+      function addStars(count) {
+        var sky = document.querySelector('.stars');
+        for (var i = 0; i < count; i++) {
+          var star = document.createElement('span');
+          star.style.left = Math.random() * 100 + '%';
+          star.style.top = Math.random() * 100 + '%';
+          star.style.animationDelay = Math.random() * 3 + 's';
+          sky.appendChild(star);
+        }
+      }
+
+      /** Drops a burst of confetti and removes each piece once it has fallen. */
+      function celebrate(count) {
+        for (var i = 0; i < count; i++) {
+          var piece = document.createElement('i');
+          piece.className = 'confetti';
+          piece.setAttribute('aria-hidden', 'true');
+          piece.style.left = Math.random() * 100 + 'vw';
+          piece.style.background = COLORS[i % COLORS.length];
+          piece.style.animationDuration = 2.5 + Math.random() * 2 + 's';
+          piece.style.animationDelay = Math.random() * 0.6 + 's';
+          piece.addEventListener('animationend', function (event) { event.target.remove(); });
+          document.body.appendChild(piece);
+        }
+      }
+
+      addStars(40);
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        var button = document.getElementById('celebrate');
+        button.hidden = false;
+        button.addEventListener('click', function () { celebrate(80); });
+        celebrate(60);
+      }
+    })();
+  </script>
+</body>
+</html>
