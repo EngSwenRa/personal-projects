@@ -1,5 +1,9 @@
 # Sports Facility Management
 
+**Live demo:** <https://sports-facility-booking-w9vh.onrender.com>
+
+The demo runs on a free instance, so the first visit can take about a minute while it wakes up.
+
 Booking for a football pitch and two padel courts: the original Java Swing desktop program, and a web app that
 installs on an iPhone.
 
